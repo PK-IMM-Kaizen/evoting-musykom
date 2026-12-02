@@ -30,7 +30,7 @@ export default async function ElectionResultsPage({
           className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
           <ArrowLeft className="h-4 w-4" />
-          Kembali ke Detail Pemilihan
+          Detail Pemilihan
         </Link>
         <Link
           href="/history"
@@ -40,7 +40,7 @@ export default async function ElectionResultsPage({
         </Link>
       </div>
 
-      <header className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 sm:p-8">
+      <header className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 sm:p-8">
         <StatusBadge status={election.status} isLegacyArchive={election.isLegacyArchive} />
         <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
           Hasil Akhir: {election.title}
@@ -50,28 +50,28 @@ export default async function ElectionResultsPage({
         </p>
 
         {participation && (
-          <div className="mt-6 grid gap-4 border-t border-[var(--border-default)] pt-6 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl bg-[var(--bg-surface-muted)] p-4">
+          <div className="mt-6 grid gap-px overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--border-default)] sm:grid-cols-2 lg:grid-cols-4">
+            <div className="bg-[var(--bg-page)] p-4">
               <p className="text-xs font-medium text-[var(--text-muted)]">Token Diterbitkan</p>
-              <p className="mt-1 text-2xl font-bold text-[var(--text-primary)]">
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
                 {participation.totalTokensIssued}
               </p>
             </div>
-            <div className="rounded-xl bg-[var(--bg-surface-muted)] p-4">
+            <div className="bg-[var(--bg-page)] p-4">
               <p className="text-xs font-medium text-[var(--text-muted)]">Token Terpakai</p>
-              <p className="mt-1 text-2xl font-bold text-[var(--brand-primary)]">
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--brand-primary)]">
                 {participation.totalTokensUsed}
               </p>
             </div>
-            <div className="rounded-xl bg-[var(--bg-surface-muted)] p-4">
-              <p className="text-xs font-medium text-[var(--text-muted)]">Token Sisa (Tidak Terpakai)</p>
-              <p className="mt-1 text-2xl font-bold text-[var(--text-primary)]">
+            <div className="bg-[var(--bg-page)] p-4">
+              <p className="text-xs font-medium text-[var(--text-muted)]">Token Sisa</p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
                 {participation.totalTokensUnused}
               </p>
             </div>
-            <div className="rounded-xl bg-[var(--bg-surface-muted)] p-4">
+            <div className="bg-[var(--bg-page)] p-4">
               <p className="text-xs font-medium text-[var(--text-muted)]">Tingkat Partisipasi</p>
-              <p className="mt-1 text-2xl font-bold text-[var(--text-primary)]">
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
                 {participation.participationRate}%
               </p>
             </div>
@@ -90,22 +90,22 @@ export default async function ElectionResultsPage({
           {positions.map((pos) => (
             <section
               key={pos.positionId}
-              className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6"
+              className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-default)] pb-4">
                 <div className="flex items-center gap-2">
                   <BarChart3 className="h-5 w-5 text-[var(--brand-primary)]" />
-                  <h2 className="text-xl font-bold text-[var(--text-primary)]">
+                  <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
                     {pos.positionTitle}
                   </h2>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-[var(--text-muted)]">
                   <Users className="h-4 w-4" />
                   Total Suara Sah: {pos.totalVotes} • Kuota Terpilih: Top {pos.maxChoices}
                 </span>
               </div>
 
-              <div className="mt-5 space-y-3">
+              <div className="mt-5 divide-y divide-[var(--border-default)]">
                 {pos.candidates.map((cand, index) => {
                   const rank = index + 1;
                   const isWinnerQuota = rank <= pos.maxChoices;
@@ -117,16 +117,14 @@ export default async function ElectionResultsPage({
                   return (
                     <div
                       key={cand.candidateId}
-                      className={`rounded-xl border p-4 ${
-                        isWinnerQuota
-                          ? 'border-[var(--brand-primary)]/40 bg-[var(--brand-accent-soft)]/30'
-                          : 'border-[var(--border-default)] bg-[var(--bg-surface)]'
+                      className={`py-4 first:pt-1 last:pb-1 ${
+                        isWinnerQuota ? 'bg-[var(--brand-accent-soft)]/25 -mx-3 px-3 rounded-lg' : ''
                       }`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-3">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-surface-muted)] text-xs font-bold text-[var(--text-primary)]">
-                            #{rank}
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3.5">
+                          <span className="w-7 text-sm font-bold tabular-nums text-[var(--text-muted)]">
+                            {String(rank).padStart(2, '0')}
                           </span>
                           {cand.photoUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
@@ -137,15 +135,13 @@ export default async function ElectionResultsPage({
                               loading="lazy"
                             />
                           ) : (
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-surface-muted)] text-xs font-bold text-[var(--text-muted)]">
-                              #{cand.candidateNumber}
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-surface-muted)] text-xs font-bold tabular-nums text-[var(--text-muted)]">
+                              {String(cand.candidateNumber).padStart(2, '0')}
                             </div>
                           )}
                           <div>
-                            <p className="font-semibold text-[var(--text-primary)]">
-                              {cand.name}
-                            </p>
-                            <p className="text-xs text-[var(--text-muted)]">
+                            <p className="font-bold text-[var(--text-primary)]">{cand.name}</p>
+                            <p className="text-xs tabular-nums text-[var(--text-muted)]">
                               Nomor Urut {cand.candidateNumber}
                             </p>
                           </div>
@@ -153,23 +149,23 @@ export default async function ElectionResultsPage({
 
                         <div className="flex items-center gap-3">
                           {isWinnerQuota && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--brand-accent-text)]">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--brand-accent-soft)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--brand-accent-text)]">
                               <Award className="h-3 w-3" />
                               Terpilih
                             </span>
                           )}
-                          <div className="text-right">
-                            <p className="text-base font-bold text-[var(--text-primary)]">
-                              {cand.finalVoteCount} suara
+                          <div className="text-right tabular-nums">
+                            <p className="text-base font-extrabold text-[var(--text-primary)]">
+                              {cand.finalVoteCount}
                             </p>
                             <p className="text-xs text-[var(--text-muted)]">{percentage}%</p>
                           </div>
                         </div>
                       </div>
 
-                      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-surface-muted)]">
+                      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface-muted)]">
                         <div
-                          className="h-full rounded-full bg-[var(--brand-primary)]"
+                          className="h-full rounded-full bg-[var(--brand-primary)] transition-all duration-500"
                           style={{ width: `${Math.min(100, percentage)}%` }}
                         />
                       </div>

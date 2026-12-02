@@ -4,19 +4,19 @@ import { ThemeToggle } from './ThemeToggle';
 
 export function PublicNavbar() {
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--border-default)] bg-[var(--bg-surface)]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[var(--border-default)] bg-[var(--bg-page)]/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-base font-bold tracking-tight text-[var(--text-primary)]"
+          className="group flex items-center gap-2.5 text-sm font-bold tracking-tight text-[var(--text-primary)]"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]">
-            <ShieldCheck className="h-5 w-5" />
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] transition-transform duration-200 group-hover:scale-105">
+            <ShieldCheck className="h-4 w-4" />
           </span>
-          <span>Portal E-Voting</span>
+          <span className="text-base">Portal E-Voting</span>
         </Link>
 
-        <nav aria-label="Navigasi utama" className="flex items-center gap-2 sm:gap-4">
+        <nav aria-label="Navigasi utama" className="flex items-center gap-1 sm:gap-2">
           <Link
             href="/"
             className="hidden rounded-lg px-3 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] sm:inline-flex"
@@ -25,22 +25,23 @@ export function PublicNavbar() {
           </Link>
           <Link
             href="/history"
-            className="hidden rounded-lg px-3 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] sm:inline-flex"
+            className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
           >
-            Riwayat
+            Arsip
           </Link>
           <Link
-            href="#pengumuman"
+            href="/#pengumuman"
             className="hidden rounded-lg px-3 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] sm:inline-flex"
           >
             Pengumuman
           </Link>
+          <div className="mx-1 hidden h-4 w-px bg-[var(--border-default)] sm:block" />
           <ThemeToggle />
           <Link
             href="/login"
-            className="inline-flex h-10 items-center justify-center rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-[var(--brand-primary-fg)] transition-colors hover:bg-[var(--brand-primary-hover)]"
+            className="ml-1 inline-flex h-9 items-center justify-center rounded-lg bg-[var(--text-primary)] px-3.5 text-xs font-semibold text-[var(--bg-page)] transition-all hover:opacity-90 active:scale-[0.98]"
           >
-            Masuk Panitia
+            Panel Panlih
           </Link>
         </nav>
       </div>

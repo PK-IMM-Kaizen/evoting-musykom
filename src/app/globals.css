@@ -3,57 +3,56 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Design Tokens — Aplikasi E-Voting Baru
- * Palet default netral & dapat dikonfigurasi (menunggu konfirmasi PD-02).
- * Seluruh warna utama menggunakan CSS variables agar mudah disesuaikan per organisasi.
+ * Design Tokens — Civic Editorial System
+ * Konfigurabel melalui CSS variables (menunggu finalisasi PD-02).
  */
 :root {
-  --bg-page: #f8fafc;
+  --bg-page: #faf9f6;
   --bg-surface: #ffffff;
-  --bg-surface-muted: #f1f5f9;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --border-default: #e2e8f0;
+  --bg-surface-muted: #f3f2ee;
+  --text-primary: #111315;
+  --text-secondary: #4a505c;
+  --text-muted: #6c7380;
+  --border-default: #e4e2dc;
 
-  /* Configurable Brand Accent (PD-02) */
-  --brand-primary: #0f766e;
-  --brand-primary-hover: #115e59;
+  /* Civic Authority Accent */
+  --brand-primary: #14532d;
+  --brand-primary-hover: #166534;
   --brand-primary-fg: #ffffff;
-  --brand-accent-soft: #ccfbf1;
-  --brand-accent-text: #115e59;
+  --brand-accent-soft: #ecfdf5;
+  --brand-accent-text: #14532d;
 
   /* Semantic Status */
   --status-active-bg: #dcfce7;
-  --status-active-fg: #166534;
-  --status-scheduled-bg: #dbeafe;
+  --status-active-fg: #14532d;
+  --status-scheduled-bg: #eff6ff;
   --status-scheduled-fg: #1e40af;
-  --status-closed-bg: #f1f5f9;
-  --status-closed-fg: #334155;
+  --status-closed-bg: #f3f2ee;
+  --status-closed-fg: #374151;
   --status-archived-bg: #fef3c7;
   --status-archived-fg: #92400e;
 }
 
 .dark {
-  --bg-page: #090d16;
-  --bg-surface: #111827;
-  --bg-surface-muted: #1e293b;
-  --text-primary: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --border-default: #1e293b;
+  --bg-page: #0b0d10;
+  --bg-surface: #13161b;
+  --bg-surface-muted: #1b1f26;
+  --text-primary: #f4f4f5;
+  --text-secondary: #b4bac5;
+  --text-muted: #848b98;
+  --border-default: #232832;
 
-  --brand-primary: #14b8a6;
-  --brand-primary-hover: #2dd4bf;
-  --brand-primary-fg: #042f2e;
-  --brand-accent-soft: #134e4a;
-  --brand-accent-text: #99f6e4;
+  --brand-primary: #22c55e;
+  --brand-primary-hover: #4ade80;
+  --brand-primary-fg: #052e16;
+  --brand-accent-soft: #052e16;
+  --brand-accent-text: #86efac;
 
   --status-active-bg: #052e16;
   --status-active-fg: #86efac;
   --status-scheduled-bg: #172554;
   --status-scheduled-fg: #93c5fd;
-  --status-closed-bg: #1e293b;
+  --status-closed-bg: #1b1f26;
   --status-closed-fg: #cbd5e1;
   --status-archived-bg: #451a03;
   --status-archived-fg: #fcd34d;
@@ -70,6 +69,21 @@
   --color-primary: var(--brand-primary);
   --color-primary-hover: var(--brand-primary-hover);
   --color-primary-foreground: var(--brand-primary-fg);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-enter {
+  animation: fade-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 body {

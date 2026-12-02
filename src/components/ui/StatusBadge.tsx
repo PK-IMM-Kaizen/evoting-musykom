@@ -5,10 +5,7 @@ interface StatusBadgeProps {
   isLegacyArchive?: boolean;
 }
 
-const STATUS_CONFIG: Record<
-  ElectionStatus,
-  { label: string; style: string }
-> = {
+const STATUS_CONFIG: Record<ElectionStatus, { label: string; style: string }> = {
   draft: {
     label: 'Draf',
     style: 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]',
@@ -18,7 +15,7 @@ const STATUS_CONFIG: Record<
     style: 'bg-[var(--status-scheduled-bg)] text-[var(--status-scheduled-fg)]',
   },
   active: {
-    label: 'Sedang Berlangsung',
+    label: 'Berlangsung',
     style: 'bg-[var(--status-active-bg)] text-[var(--status-active-fg)]',
   },
   closed: {
@@ -33,14 +30,14 @@ const STATUS_CONFIG: Record<
 
 export function StatusBadge({ status, isLegacyArchive = false }: StatusBadgeProps) {
   const config = STATUS_CONFIG[status];
-  const label = isLegacyArchive ? 'Arsip Historis (Read-Only)' : config.label;
+  const label = isLegacyArchive ? 'Arsip Historis • Read-Only' : config.label;
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${config.style}`}
+      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold tracking-wide uppercase ${config.style}`}
     >
       {status === 'active' && (
-        <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" aria-hidden="true" />
       )}
       {label}
     </span>
