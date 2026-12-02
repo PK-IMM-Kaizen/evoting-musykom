@@ -8,13 +8,13 @@ Sesuai prinsip **"Dokumentasi terlebih dahulu, keputusan disepakati, kemudian pe
 
 | ID | Keputusan yang Menunggu Persetujuan | Opsi yang Tersedia | Dampak Teknis |
 |---|---|---|---|
-| **PD-01** | **Metode Autentikasi Pemilih Utama** | (A) Token sekali pakai bilik suara; (B) Akun pemilih terdaftar (DPT); (C) Hibrida per pemilihan. | Menentukan tabel aktif (`voter_tokens` vs `voter_eligibility`) dan alur login pemilih. |
-| **PD-02** | **Identitas Visual & Branding** | (A) Khusus organisasi/acara tertentu (seperti Musykom); (B) Netral / dapat dikonfigurasi. | Menentukan palet warna, logo, dan nama aplikasi di `UI-UX.md`. |
-| **PD-03** | **Kebijakan Visibilitas Hasil Default** | `hidden`, `live`, atau `after_close` (atau dapat dipilih per pemilihan). | Menentukan akses default pada `/results/[slug]` dan `get_election_results`. |
-| **PD-04** | **Aturan Pilihan per Jabatan** | Tetap wajib 13 kandidat (formatur) atau dinamis (`min_choices`–`max_choices`) per jabatan. | Menentukan skema tabel `positions` dan validasi `cast_vote()`. |
+| **PD-01** | **Metode Autentikasi Pemilih Utama** | **(A) Token acak sekali pakai** (`CONFIRMED` & diimplementasikan). | Menggunakan tabel `voter_tokens` & RPC `cast_vote()`. |
+| **PD-02** | **Identitas Visual & Branding** | (A) Khusus organisasi/acara tertentu (seperti Musykom); (B) Netral / dapat dikonfigurasi (aktif via CSS variables). | Menentukan palet warna final di `globals.css`. |
+| **PD-03** | **Kebijakan Visibilitas Hasil Default** | `after_close` sebagai default (dapat dipilih per pemilihan). | Menentukan akses default pada `/results/[slug]` dan `get_election_results`. |
+| **PD-04** | **Aturan Pilihan per Jabatan** | **Dinamis (`min_choices`–`max_choices`) per jabatan** (`CONFIRMED` & diimplementasikan). | Skema tabel `positions` & validasi `cast_vote()`. |
 | **PD-05** | **Kebijakan Retensi & Anonimisasi** | Durasi tunggu *soft delete* (misal 30 hari) dan durasi retensi PII pemilih sebelum anonimisasi (misal 90 hari). | Menentukan jadwal/prosedur arsip dan retensi data. |
-| **PD-06** | **Kebutuhan Peran Auditor & Pengumuman** | Termasuk di rilis awal (MVP) atau ditunda ke fase lanjutan. | Menentukan ruang lingkup Fase 2 & Fase 4. |
-| **PD-07** | **Migrasi Database & Arsip Historis (`RECOMMENDATION`)** | Metode migrasi (ETL sekali jalan vs impor tervalidasi), cakupan data lama yang dipindahkan, dan durasi penyimpanan backup database lama. | Menentukan pelaksanaan Fase 4B (Migrasi Data Historis). |
+| **PD-06** | **Kebutuhan Peran Auditor & Pengumuman** | Termasuk di rilis awal (MVP) atau ditunda ke fase lanjutan. | Menentukan ruang lingkup Fase 4A. |
+| **PD-07** | **Migrasi Database & Arsip Historis** | **Poll ID 9 via JSON staging + WebP** (`CONFIRMED` & diimpor ke Supabase). | Arsip historis tampil *read-only* di `/history`. |
 
 ---
 

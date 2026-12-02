@@ -1,6 +1,6 @@
 # Dokumentasi Pengembangan Aplikasi E-Voting Baru
 
-> **Status Proyek:** Tahap Perencanaan & Spesifikasi Arsitektur (Pra-Implementasi)  
+> **Status Proyek:** Implementasi Inti & Arsip Historis Aktif (Next.js + Supabase)  
 > **Referensi Sistem Lama:** Repository `go-voting` (Nuxt 4 + Go/Gin + PostgreSQL)  
 > **Target Sistem Baru:** Full Stack Next.js (TypeScript) + Tailwind CSS + Supabase + Vercel
 
@@ -41,6 +41,8 @@ Database PostgreSQL dari aplikasi lama hanya dimanfaatkan sebagai **sumber data 
 | 10 | [DATABASE_MAPPING.md](./DATABASE_MAPPING.md) | Rencana pemetaan kolom/tabel lama ke skema arsip Supabase PostgreSQL baru beserta transformasi dan status keputusan. |
 | 11 | [MIGRATION_PLAN.md](./MIGRATION_PLAN.md) | Rencana eksekusi 10 tahap migrasi data historis, *dry run*, validasi, rollback, dan keputusan yang menunggu persetujuan. |
 | 12 | [MIGRATION_VALIDATION.md](./MIGRATION_VALIDATION.md) | Hasil validasi staging JSON (`migration-staging/staging/`) dan audit foto kandidat sebelum import ke Supabase. |
+| 13 | [SETUP.md](./SETUP.md) | Panduan instalasi lokal, environment variables, dan verifikasi build. |
+| 14 | [USER_GUIDE.md](./USER_GUIDE.md) | Panduan lengkap cara pakai aplikasi E-Voting untuk Panlih/Superadmin, Pemilih, dan Publik. |
 
 ---
 
@@ -69,6 +71,6 @@ Setiap keputusan penting di dalam seluruh dokumentasi ditandai dengan salah satu
 | Aspek | Status | Keterangan |
 |---|---|---|
 | Audit Sistem Lama | `CONFIRMED` | Selesai dilakukan terhadap direktori `backend/` dan `frontend/` pada repository `go-voting`. |
-| Spesifikasi Dokumentasi | `CONFIRMED` | Delapan dokumen fondasi selesai disusun, termasuk rancangan migrasi data historis. |
-| Keputusan Bisnis Terbuka | `PENDING DECISION` | Keputusan produk (branding, metode autentikasi pemilih utama, retensi arsip, visibilitas hasil) serta metode/cakupan migrasi historis menunggu persetujuan. |
-| Implementasi Kode | Belum Dimulai | Dilarang memulai coding sebelum keputusan kunci disepakati. |
+| Spesifikasi Dokumentasi | `CONFIRMED` | Seluruh dokumen arsitektur, database, UI/UX, dan panduan penggunaan telah diselaraskan. |
+| Keputusan Inti (`PD-01`, `PD-04`, `M-01..M-03`) | `CONFIRMED` | Token acak sekali pakai, batas pilihan dinamis per jabatan, dan import arsip historis Poll ID 9 (WebP) telah disetujui & diterapkan. |
+| Implementasi Aplikasi & Arsip | `ACTIVE` | Fondasi Next.js, Login Superadmin, Panel Panlih (buat pemilihan & jadwal), Bilik Suara, dan Arsip Historis Poll ID 9 telah berjalan dan terverifikasi. |

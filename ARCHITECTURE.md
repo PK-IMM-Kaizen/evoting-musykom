@@ -73,28 +73,26 @@ src/
 ├── app/
 │   ├── (public)/                  # Halaman publik tanpa login admin
 │   │   ├── page.tsx               # Beranda publik & pemilihan aktif
+│   │   ├── history/               # Daftar arsip & riwayat pemilihan (read-only)
 │   │   ├── elections/[slug]/      # Informasi pemilihan & profil kandidat
-│   │   ├── vote/[slug]/           # Bilik suara & konfirmasi pilihan
-│   │   ├── results/[slug]/        # Hasil pemilihan (sesuai visibilitas)
-│   │   └── announcements/         # Pengumuman resmi
+│   │   ├── vote/[slug]/           # Bilik suara token sekali pakai & konfirmasi
+│   │   └── results/[slug]/        # Hasil pemilihan & statistik partisipasi
 │   ├── (auth)/
-│   │   └── login/                 # Halaman login admin / panitia (dan pemilih jika DPT)
+│   │   └── login/                 # Halaman login Panlih / Superadmin
 │   ├── (admin)/                   # Area terlindungi RBAC admin
-│   │   ├── dashboard/             # Ringkasan statistik & pemilihan aktif
-│   │   ├── elections/             # Manajemen pemilihan, kandidat, & token/DPT
-│   │   ├── elections/[id]/print/  # Halaman cetak kupon token
-│   │   ├── archives/              # Manajemen arsip, arsip historis, soft delete, & restore
-│   │   ├── announcements/         # Manajemen pengumuman
-│   │   ├── audit-logs/            # Log aktivitas sistem (Super Admin / Auditor)
-│   │   └── settings/              # Profil akun, ganti sandi, konfigurasi sistem
-│   └── api/                       # Route Handlers khusus (ekspor CSV, healthcheck)
-├── components/                    # Komponen UI reusable (layout, form, ballot, charts)
+│   │   ├── dashboard/             # Ringkasan statistik & daftar pemilihan
+│   │   └── admin/elections/       # Buat pemilihan, atur jadwal, kandidat, & token
+│   └── api/
+│       └── health/                # Healthcheck endpoint
+├── components/                    # Komponen UI reusable (layout, elections, ui)
 ├── lib/
 │   ├── supabase/                  # Client browser, server, admin (service_role terbatas)
 │   ├── auth/                      # Helper verifikasi role & guard server-side
-│   ├── security/                  # Hashing token (SHA-256), rate limiter, sanitasi CSV
-│   └── validators/                # Skema validasi input (mis. Zod)
-└── types/                         # Definisi TypeScript & generated database types
+│   ├── queries/                   # Query server-side publik & arsip
+│   ├── security/                  # Hashing token (HMAC-SHA256), sanitasi CSV
+│   └── env.ts                     # Validasi environment variables (Zod)
+├── types/                         # Definisi TypeScript & database types
+└── proxy.ts                       # Session refresh & proteksi rute Next.js 16
 ```
 
 ---
