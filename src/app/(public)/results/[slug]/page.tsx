@@ -50,17 +50,23 @@ export default async function ElectionResultsPage({
         </p>
 
         {participation && (
-          <div className="mt-6 grid gap-4 border-t border-[var(--border-default)] pt-6 sm:grid-cols-3">
+          <div className="mt-6 grid gap-4 border-t border-[var(--border-default)] pt-6 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-xl bg-[var(--bg-surface-muted)] p-4">
-              <p className="text-xs font-medium text-[var(--text-muted)]">Total Hak Pilih (Token)</p>
+              <p className="text-xs font-medium text-[var(--text-muted)]">Token Diterbitkan</p>
               <p className="mt-1 text-2xl font-bold text-[var(--text-primary)]">
                 {participation.totalTokensIssued}
               </p>
             </div>
             <div className="rounded-xl bg-[var(--bg-surface-muted)] p-4">
-              <p className="text-xs font-medium text-[var(--text-muted)]">Suara Masuk (Terpakai)</p>
+              <p className="text-xs font-medium text-[var(--text-muted)]">Token Terpakai</p>
               <p className="mt-1 text-2xl font-bold text-[var(--brand-primary)]">
                 {participation.totalTokensUsed}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[var(--bg-surface-muted)] p-4">
+              <p className="text-xs font-medium text-[var(--text-muted)]">Token Sisa (Tidak Terpakai)</p>
+              <p className="mt-1 text-2xl font-bold text-[var(--text-primary)]">
+                {participation.totalTokensUnused}
               </p>
             </div>
             <div className="rounded-xl bg-[var(--bg-surface-muted)] p-4">
@@ -119,9 +125,22 @@ export default async function ElectionResultsPage({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-3">
-                          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--bg-surface-muted)] text-xs font-bold text-[var(--text-primary)]">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-surface-muted)] text-xs font-bold text-[var(--text-primary)]">
                             #{rank}
                           </span>
+                          {cand.photoUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={cand.photoUrl}
+                              alt={`Foto ${cand.name}`}
+                              className="h-12 w-12 shrink-0 rounded-lg border border-[var(--border-default)] object-cover"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-surface-muted)] text-xs font-bold text-[var(--text-muted)]">
+                              #{cand.candidateNumber}
+                            </div>
+                          )}
                           <div>
                             <p className="font-semibold text-[var(--text-primary)]">
                               {cand.name}

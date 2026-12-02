@@ -51,6 +51,8 @@ export default async function HistoryPage() {
                 endsAt: formatPeriodDate(election.endsAt),
                 positionCount: election.positionCount,
                 isLegacyArchive: election.isLegacyArchive,
+                previewPhotoUrls: election.previewPhotoUrls,
+                tokenStats: election.tokenStats,
                 detailHref: `/elections/${election.slug}`,
                 resultHref:
                   election.resultVisibility !== 'hidden'

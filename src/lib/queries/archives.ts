@@ -13,6 +13,19 @@ export interface PublicElectionItem {
   startsAt: string | null;
   endsAt: string | null;
   positionCount: number;
+  previewPhotoUrls: string[];
+  tokenStats?: {
+    issued: number;
+    used: number;
+    unused: number;
+  } | null;
+}
+
+export interface PublicAnnouncementItem {
+  id: string;
+  title: string;
+  content: string;
+  createdAt: string;
 }
 
 export interface PublicCandidateItem {
@@ -73,6 +86,21 @@ export function formatPeriodDate(iso: string | null): string {
   }).format(new Date(iso));
 }
 
+export function getVotingWindowStatus(
+  status: ElectionStatus,
+  startsAt: string | null,
+  endsAt: string | null
+) {
+  const now = Date.now();
+  const notStarted = startsAt ? now < new Date(startsAt).getTime() : false;
+  const ended = endsAt ? now > new Date(endsAt).getTime() : false;
+  return {
+    notStarted,
+    ended,
+    isOpen: status === 'active' && !notStarted && !ended,
+  };
+}
+
 export async function getPublicHistoricalElections(): Promise<{
   configured: boolean;
   elections: PublicElectionItem[];
@@ -96,14 +124,59 @@ export async function getPublicHistoricalElections(): Promise<{
   }
 
   const electionIds = data.map((row) => row.id);
-  const { data: positionRows } =
+  const [{ data: positionRows }, { data: snapshotRows }] = await Promise.all([
     electionIds.length > 0
-      ? await supabase.from('positions').select('election_id').in('election_id', electionIds)
-      : { data: [] };
+      ? supabase.from('positions').select('id, election_id').in('election_id', electionIds)
+      : Promise.resolve({ data: [] }),
+    electionIds.length > 0
+      ? supabase
+          .from('archive_result_snapshots')
+          .select('election_id, total_tokens_issued, total_tokens_used')
+          .in('election_id', electionIds)
+      : Promise.resolve({ data: [] }),
+  ]);
 
   const countMap = new Map<string, number>();
+  const posToElection = new Map<string, string>();
+  const positionIds: string[] = [];
   for (const p of positionRows ?? []) {
     countMap.set(p.election_id, (countMap.get(p.election_id) ?? 0) + 1);
+    posToElection.set(p.id, p.election_id);
+    positionIds.push(p.id);
+  }
+
+  const { data: candRows } =
+    positionIds.length > 0
+      ? await supabase
+          .from('candidates')
+          .select('position_id, photo_path, candidate_number')
+          .in('position_id', positionIds)
+          .is('deleted_at', null)
+          .order('candidate_number', { ascending: true })
+      : { data: [] };
+
+  const photoMap = new Map<string, string[]>();
+  for (const c of candRows ?? []) {
+    if (!c.photo_path) continue;
+    const eId = posToElection.get(c.position_id);
+    if (!eId) continue;
+    const list = photoMap.get(eId) ?? [];
+    if (list.length < 4) {
+      const { data: pub } = supabase.storage.from('candidate-photos').getPublicUrl(c.photo_path);
+      list.push(pub.publicUrl);
+      photoMap.set(eId, list);
+    }
+  }
+
+  const tokenStatsMap = new Map<string, { issued: number; used: number; unused: number }>();
+  for (const s of snapshotRows ?? []) {
+    if (!tokenStatsMap.has(s.election_id)) {
+      tokenStatsMap.set(s.election_id, {
+        issued: s.total_tokens_issued,
+        used: s.total_tokens_used,
+        unused: Math.max(0, s.total_tokens_issued - s.total_tokens_used),
+      });
+    }
   }
 
   return {
@@ -119,6 +192,72 @@ export async function getPublicHistoricalElections(): Promise<{
       startsAt: row.starts_at,
       endsAt: row.ends_at,
       positionCount: countMap.get(row.id) ?? 0,
+      previewPhotoUrls: photoMap.get(row.id) ?? [],
+      tokenStats: tokenStatsMap.get(row.id) ?? null,
+    })),
+  };
+}
+
+export async function getPublicHomeData(): Promise<{
+  configured: boolean;
+  activeElections: PublicElectionItem[];
+  announcements: PublicAnnouncementItem[];
+}> {
+  if (!isSupabaseConfigured()) {
+    return { configured: false, activeElections: [], announcements: [] };
+  }
+
+  const supabase = await createClient();
+  const [{ data: elections }, { data: announcements }] = await Promise.all([
+    supabase
+      .from('elections')
+      .select(
+        'id, title, slug, description, status, result_visibility, is_legacy_archive, starts_at, ends_at'
+      )
+      .in('status', ['active', 'scheduled'])
+      .is('deleted_at', null)
+      .order('starts_at', { ascending: true, nullsFirst: false }),
+    supabase
+      .from('announcements')
+      .select('id, title, content, created_at')
+      .eq('is_published', true)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(6),
+  ]);
+
+  const electionIds = (elections ?? []).map((e) => e.id);
+  const { data: positionRows } =
+    electionIds.length > 0
+      ? await supabase.from('positions').select('election_id').in('election_id', electionIds)
+      : { data: [] };
+
+  const countMap = new Map<string, number>();
+  for (const p of positionRows ?? []) {
+    countMap.set(p.election_id, (countMap.get(p.election_id) ?? 0) + 1);
+  }
+
+  return {
+    configured: true,
+    activeElections: (elections ?? []).map((row) => ({
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      description: row.description,
+      status: row.status,
+      resultVisibility: row.result_visibility,
+      isLegacyArchive: row.is_legacy_archive,
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      positionCount: countMap.get(row.id) ?? 0,
+      previewPhotoUrls: [],
+      tokenStats: null,
+    })),
+    announcements: (announcements ?? []).map((a) => ({
+      id: a.id,
+      title: a.title,
+      content: a.content,
+      createdAt: a.created_at,
     })),
   };
 }
@@ -189,6 +328,7 @@ export async function getPublicElectionDetailBySlug(
     startsAt: election.starts_at,
     endsAt: election.ends_at,
     positionCount: mappedPositions.length,
+    previewPhotoUrls: [],
     positions: mappedPositions,
   };
 }
@@ -213,12 +353,42 @@ export async function getPublicElectionResultsBySlug(
   }
 
   const supabase = await createClient();
-  const { data: snapshots } = await supabase
-    .from('archive_result_snapshots')
-    .select('position_id, candidate_id, final_vote_count, total_tokens_issued, total_tokens_used')
-    .eq('election_id', detail.id);
+  const { data: rpcRows, error: rpcErr } = await supabase.rpc('get_election_results', {
+    p_election_id: detail.id,
+  });
 
-  const firstSnap = snapshots?.[0];
+  let rowsToUse: {
+    position_id: string;
+    candidate_id: string;
+    vote_count: number;
+    total_tokens_issued: number;
+    total_tokens_used: number;
+  }[] = [];
+
+  if (!rpcErr && Array.isArray(rpcRows) && rpcRows.length > 0) {
+    rowsToUse = rpcRows.map((r) => ({
+      position_id: r.position_id,
+      candidate_id: r.candidate_id,
+      vote_count: Number(r.vote_count),
+      total_tokens_issued: Number(r.total_tokens_issued),
+      total_tokens_used: Number(r.total_tokens_used),
+    }));
+  } else {
+    const { data: snapshots } = await supabase
+      .from('archive_result_snapshots')
+      .select('position_id, candidate_id, final_vote_count, total_tokens_issued, total_tokens_used')
+      .eq('election_id', detail.id);
+
+    rowsToUse = (snapshots ?? []).map((s) => ({
+      position_id: s.position_id,
+      candidate_id: s.candidate_id,
+      vote_count: s.final_vote_count,
+      total_tokens_issued: s.total_tokens_issued,
+      total_tokens_used: s.total_tokens_used,
+    }));
+  }
+
+  const firstSnap = rowsToUse[0];
   const participation = firstSnap
     ? {
         totalTokensIssued: firstSnap.total_tokens_issued,
@@ -232,8 +402,8 @@ export async function getPublicElectionResultsBySlug(
     : null;
 
   const snapMap = new Map<string, number>();
-  for (const row of snapshots ?? []) {
-    snapMap.set(`${row.position_id}:${row.candidate_id}`, row.final_vote_count);
+  for (const row of rowsToUse) {
+    snapMap.set(`${row.position_id}:${row.candidate_id}`, row.vote_count);
   }
 
   const positionResults: PositionResultGroup[] = detail.positions.map((pos) => {

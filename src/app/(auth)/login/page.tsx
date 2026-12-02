@@ -1,7 +1,18 @@
 import Link from 'next/link';
 import { ArrowLeft, Shield } from 'lucide-react';
+import { LoginForm } from './LoginForm';
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const params = await searchParams;
+  const initialError =
+    params.error === 'unauthorized'
+      ? 'Akses ditolak. Silakan masuk menggunakan akun Panlih atau Superadmin.'
+      : undefined;
+
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
       <div className="w-full max-w-md rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 shadow-xs sm:p-8">
@@ -10,18 +21,16 @@ export default function LoginPage() {
             <Shield className="h-5 w-5" />
           </span>
           <div>
-            <h1 className="text-lg font-bold text-[var(--text-primary)]">Masuk Panel Panitia</h1>
-            <p className="text-xs text-[var(--text-muted)]">Autentikasi via Supabase Auth</p>
+            <h1 className="text-lg font-bold text-[var(--text-primary)]">
+              Masuk Panel Panlih / Superadmin
+            </h1>
+            <p className="text-xs text-[var(--text-muted)]">Autentikasi aman via Supabase Auth</p>
           </div>
         </div>
 
-        <div className="mt-6 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-muted)] p-4 text-sm text-[var(--text-secondary)]">
-          Halaman login disiapkan sebagai fondasi rute <code className="font-mono">/login</code>.
-          Integrasi form autentikasi Supabase Auth akan diaktifkan setelah migrasi skema inti dan
-          konfigurasi proyek Supabase disetujui.
-        </div>
+        <LoginForm initialError={initialError} />
 
-        <div className="mt-6">
+        <div className="mt-6 border-t border-[var(--border-default)] pt-4">
           <Link
             href="/"
             className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-muted)]"

@@ -224,9 +224,61 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      voter_tokens: {
+        Row: {
+          id: string;
+          election_id: string;
+          token_hash: string;
+          token_hint: string;
+          is_used: boolean;
+          is_revoked: boolean;
+          used_at: string | null;
+          anonymized_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          election_id: string;
+          token_hash: string;
+          token_hint: string;
+          is_used?: boolean;
+          is_revoked?: boolean;
+          used_at?: string | null;
+          anonymized_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          is_used?: boolean;
+          is_revoked?: boolean;
+          used_at?: string | null;
+          anonymized_at?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      cast_vote: {
+        Args: {
+          p_election_id: string;
+          p_token_hash: string;
+          p_selections: Json;
+        };
+        Returns: Json;
+      };
+      get_election_results: {
+        Args: {
+          p_election_id: string;
+        };
+        Returns: {
+          position_id: string;
+          candidate_id: string;
+          vote_count: number;
+          total_tokens_issued: number;
+          total_tokens_used: number;
+        }[];
+      };
+    };
     Enums: Record<string, never>;
   };
 }

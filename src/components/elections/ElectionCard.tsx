@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BarChart3, Calendar, Eye, Users } from 'lucide-react';
+import { BarChart3, Calendar, Eye, Ticket, Users } from 'lucide-react';
 import type { ElectionStatus } from '@/types/database';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 
@@ -13,8 +13,15 @@ export interface ElectionSummary {
   endsAt: string;
   positionCount: number;
   isLegacyArchive?: boolean;
+  previewPhotoUrls?: string[];
+  tokenStats?: {
+    issued: number;
+    used: number;
+    unused: number;
+  } | null;
   detailHref?: string;
   resultHref?: string;
+  voteHref?: string;
 }
 
 export function ElectionCard({ election }: { election: ElectionSummary }) {
@@ -35,6 +42,24 @@ export function ElectionCard({ election }: { election: ElectionSummary }) {
         <p className="mt-2 line-clamp-2 text-sm text-[var(--text-secondary)]">
           {election.description}
         </p>
+
+        {election.previewPhotoUrls && election.previewPhotoUrls.length > 0 && (
+          <div className="mt-4 flex items-center gap-2">
+            <div className="flex -space-x-2">
+              {election.previewPhotoUrls.map((url, idx) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={url}
+                  src={url}
+                  alt={`Kandidat ${idx + 1}`}
+                  className="h-9 w-9 rounded-full border-2 border-[var(--bg-surface)] object-cover"
+                  loading="lazy"
+                />
+              ))}
+            </div>
+            <span className="text-xs text-[var(--text-muted)]">Foto kandidat tersedia</span>
+          </div>
+        )}
       </div>
 
       <div className="mt-5 border-t border-[var(--border-default)] pt-4">
@@ -45,8 +70,27 @@ export function ElectionCard({ election }: { election: ElectionSummary }) {
           </span>
         </div>
 
-        {election.detailHref || election.resultHref ? (
+        {election.tokenStats && (
+          <div className="mt-2 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+            <Ticket className="h-3.5 w-3.5 shrink-0 text-[var(--brand-primary)]" />
+            <span>
+              Token: <strong>{election.tokenStats.used}</strong> terpakai /{' '}
+              <strong>{election.tokenStats.issued}</strong> diterbitkan ({election.tokenStats.unused}{' '}
+              sisa)
+            </span>
+          </div>
+        )}
+
+        {(election.detailHref || election.resultHref || election.voteHref) && (
           <div className="mt-4 flex flex-wrap gap-2">
+            {election.voteHref && (
+              <Link
+                href={election.voteHref}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 text-xs font-semibold text-[var(--brand-primary-fg)] transition-colors hover:bg-[var(--brand-primary-hover)]"
+              >
+                Masuk Bilik Suara
+              </Link>
+            )}
             {election.detailHref && (
               <Link
                 href={election.detailHref}
@@ -59,18 +103,12 @@ export function ElectionCard({ election }: { election: ElectionSummary }) {
             {election.resultHref && (
               <Link
                 href={election.resultHref}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 text-xs font-semibold text-[var(--brand-primary-fg)] transition-colors hover:bg-[var(--brand-primary-hover)]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-muted)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--border-default)]"
               >
                 <BarChart3 className="h-3.5 w-3.5" />
                 Hasil Akhir
               </Link>
             )}
-          </div>
-        ) : (
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              Pratinjau Fondasi (Data Dummy)
-            </span>
           </div>
         )}
       </div>
