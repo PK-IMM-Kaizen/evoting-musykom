@@ -1,0 +1,167 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ArrowLeft, Award, BarChart3, Lock, Users } from 'lucide-react';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { formatPeriodDate, getPublicElectionResultsBySlug } from '@/lib/queries/archives';
+
+export const dynamic = 'force-dynamic';
+
+export default async function ElectionResultsPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const data = await getPublicElectionResultsBySlug(slug);
+
+  if (!data) {
+    notFound();
+  }
+
+  const { election, participation, positions } = data;
+  const isHidden = positions.length === 0;
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6 sm:py-14">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href={`/elections/${election.slug}`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Kembali ke Detail Pemilihan
+        </Link>
+        <Link
+          href="/history"
+          className="text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          Semua Arsip Pemilihan
+        </Link>
+      </div>
+
+      <header className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 sm:p-8">
+        <StatusBadge status={election.status} isLegacyArchive={election.isLegacyArchive} />
+        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+          Hasil Akhir: {election.title}
+        </h1>
+        <p className="mt-2 text-xs text-[var(--text-muted)]">
+          Periode: {formatPeriodDate(election.startsAt)} — {formatPeriodDate(election.endsAt)}
+        </p>
+
+        {participation && (
+          <div className="mt-6 grid gap-4 border-t border-[var(--border-default)] pt-6 sm:grid-cols-3">
+            <div className="rounded-xl bg-[var(--bg-surface-muted)] p-4">
+              <p className="text-xs font-medium text-[var(--text-muted)]">Total Hak Pilih (Token)</p>
+              <p className="mt-1 text-2xl font-bold text-[var(--text-primary)]">
+                {participation.totalTokensIssued}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[var(--bg-surface-muted)] p-4">
+              <p className="text-xs font-medium text-[var(--text-muted)]">Suara Masuk (Terpakai)</p>
+              <p className="mt-1 text-2xl font-bold text-[var(--brand-primary)]">
+                {participation.totalTokensUsed}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[var(--bg-surface-muted)] p-4">
+              <p className="text-xs font-medium text-[var(--text-muted)]">Tingkat Partisipasi</p>
+              <p className="mt-1 text-2xl font-bold text-[var(--text-primary)]">
+                {participation.participationRate}%
+              </p>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {isHidden ? (
+        <EmptyState
+          icon={<Lock className="h-6 w-6" />}
+          title="Hasil Belum Dipublikasikan"
+          description="Sesuai kebijakan visibilitas panitia, rekapitulasi hasil pemilihan ini belum dibuka untuk publik."
+        />
+      ) : (
+        <div className="space-y-10">
+          {positions.map((pos) => (
+            <section
+              key={pos.positionId}
+              className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-default)] pb-4">
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="h-5 w-5 text-[var(--brand-primary)]" />
+                  <h2 className="text-xl font-bold text-[var(--text-primary)]">
+                    {pos.positionTitle}
+                  </h2>
+                </div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+                  <Users className="h-4 w-4" />
+                  Total Suara Sah: {pos.totalVotes} • Kuota Terpilih: Top {pos.maxChoices}
+                </span>
+              </div>
+
+              <div className="mt-5 space-y-3">
+                {pos.candidates.map((cand, index) => {
+                  const rank = index + 1;
+                  const isWinnerQuota = rank <= pos.maxChoices;
+                  const percentage =
+                    pos.totalVotes > 0
+                      ? Math.round((cand.finalVoteCount / pos.totalVotes) * 1000) / 10
+                      : 0;
+
+                  return (
+                    <div
+                      key={cand.candidateId}
+                      className={`rounded-xl border p-4 ${
+                        isWinnerQuota
+                          ? 'border-[var(--brand-primary)]/40 bg-[var(--brand-accent-soft)]/30'
+                          : 'border-[var(--border-default)] bg-[var(--bg-surface)]'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--bg-surface-muted)] text-xs font-bold text-[var(--text-primary)]">
+                            #{rank}
+                          </span>
+                          <div>
+                            <p className="font-semibold text-[var(--text-primary)]">
+                              {cand.name}
+                            </p>
+                            <p className="text-xs text-[var(--text-muted)]">
+                              Nomor Urut {cand.candidateNumber}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          {isWinnerQuota && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--brand-accent-text)]">
+                              <Award className="h-3 w-3" />
+                              Terpilih
+                            </span>
+                          )}
+                          <div className="text-right">
+                            <p className="text-base font-bold text-[var(--text-primary)]">
+                              {cand.finalVoteCount} suara
+                            </p>
+                            <p className="text-xs text-[var(--text-muted)]">{percentage}%</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-surface-muted)]">
+                        <div
+                          className="h-full rounded-full bg-[var(--brand-primary)]"
+                          style={{ width: `${Math.min(100, percentage)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
