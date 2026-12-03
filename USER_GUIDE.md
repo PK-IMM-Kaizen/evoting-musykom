@@ -20,12 +20,18 @@ Aplikasi tidak memiliki akun atau password bawaan yang di-*hardcode*. Buat akun 
 node scripts/create-superadmin.mjs superadmin@organisasi.org PasswordKuat123 "Super Admin Panlih"
 ```
 
-### C. Menjalankan Aplikasi Secara Lokal
-```bash
-npm install
-npm run dev
-```
-Buka [http://localhost:3000](http://localhost:3000) di browser.
+### C. Menjalankan Aplikasi Secara Lokal & Multi-Perangkat (LAN)
+- Untuk 1 perangkat:
+  ```bash
+  npm install
+  npm run dev
+  ```
+- Untuk **beberapa perangkat bilik suara dalam 1 Wi-Fi / LAN** (tanpa hosting publik):
+  ```bash
+  npm run build
+  npm run start:lan
+  ```
+  *(Atau `npm run dev:lan` untuk pengembangan.)* Pastikan seluruh perangkat berada di jaringan Wi-Fi yang sama dan port `3000` diizinkan di Windows Firewall. Panel Panlih otomatis mendeteksi IP LAN komputer server untuk link & QR Code bilik suara.
 
 ---
 

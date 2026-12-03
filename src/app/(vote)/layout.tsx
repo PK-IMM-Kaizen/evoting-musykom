@@ -1,4 +1,5 @@
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
+import { FullscreenToggle } from '@/components/layout/FullscreenToggle';
 
 export default function VoteLayout({
   children,
@@ -21,7 +22,10 @@ export default function VoteLayout({
             <span className="text-base">Portal E-Voting</span>
           </div>
 
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <FullscreenToggle />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 

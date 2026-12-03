@@ -60,8 +60,8 @@ export function CopyVoteLink({ slug, title }: { slug: string; title: string }) {
             {fullUrl}
           </p>
           <p className="text-xs text-[var(--text-secondary)]">
-            Bagikan link atau cetak QR Code ini di bilik suara agar pemilih langsung menuju halaman
-            verifikasi token.
+            Bagikan link atau cetak QR Code ini agar pemilih langsung menuju halaman verifikasi
+            token.
           </p>
 
           <div className="flex flex-wrap gap-2 pt-2">

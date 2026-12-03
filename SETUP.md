@@ -29,6 +29,16 @@ Dokumen ini menjelaskan cara menjalankan fondasi aplikasi E-Voting baru secara l
    ```
    Buka [http://localhost:3000](http://localhost:3000) di browser.
 
+4. **Menjalankan untuk beberapa perangkat dalam 1 jaringan Wi-Fi / LAN:**
+   Jika bilik suara menggunakan beberapa perangkat (laptop/tablet/HP) yang mengakses server lokal:
+   ```bash
+   npm run dev:lan
+   # atau untuk mode produksi (setelah npm run build):
+   npm run start:lan
+   ```
+   - Pastikan **Windows Defender Firewall** mengizinkan akses Node.js / port `3000` pada jaringan *Private*.
+   - Di Panel Panlih (`/admin/elections/[id]`), kolom **Host / IP LAN** otomatis mendeteksi IP Wi-Fi laptop Anda (misal `http://192.168.x.x:3000`) untuk link dan QR Code bilik suara.
+
 ## 3. Perintah Verifikasi Kualitas Kode
 
 - **Type-check TypeScript:** `npm run typecheck`
