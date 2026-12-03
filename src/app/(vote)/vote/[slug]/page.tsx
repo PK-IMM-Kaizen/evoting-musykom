@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Clock } from 'lucide-react';
 import {
@@ -48,14 +47,6 @@ export default async function VotePage({
             notStarted
               ? 'Pemilihan belum memasuki waktu mulai yang dijadwalkan panitia.'
               : 'Pemilihan telah selesai atau saat ini tidak berstatus aktif.'
-          }
-          action={
-            <Link
-              href={`/elections/${election.slug}`}
-              className="inline-flex h-10 items-center rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-[var(--brand-primary-fg)]"
-            >
-              Lihat Detail Pemilihan
-            </Link>
           }
         />
       ) : (

@@ -8,6 +8,7 @@ import { ElectionScheduleForm } from './ElectionScheduleForm';
 import { AddCandidateForm } from './AddCandidateForm';
 import { TokenManager } from './TokenManager';
 import { CopyVoteLink } from './CopyVoteLink';
+import { DeleteElectionButton } from './DeleteElectionButton';
 import { revokeTokenAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
@@ -263,6 +264,12 @@ export default async function ManageElectionPage({
           </div>
         )}
       </section>
+
+      <DeleteElectionButton
+        electionId={election.id}
+        title={election.title}
+        disabled={profile.role === 'auditor' || election.is_legacy_archive}
+      />
     </div>
   );
 }

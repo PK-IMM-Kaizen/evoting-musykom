@@ -330,3 +330,52 @@ export async function revokeTokenAction(electionId: string, tokenId: string) {
 
   revalidatePath(`/admin/elections/${electionId}`);
 }
+
+export async function deleteElectionAction(
+  electionId: string,
+  _prev: ActionResult
+): Promise<ActionResult> {
+  const profile = await requireRole(['super_admin', 'election_admin']);
+  const admin = createAdminClient();
+
+  const { data: current } = await admin
+    .from('elections')
+    .select('id, title, is_legacy_archive, status')
+    .eq('id', electionId)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (!current) {
+    return { error: 'Pemilihan tidak ditemukan.' };
+  }
+
+  if (current.is_legacy_archive) {
+    return { error: 'Arsip historis tidak dapat dihapus.' };
+  }
+
+  const { error } = await admin
+    .from('elections')
+    .update({
+      deleted_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', electionId);
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  await admin.from('audit_logs').insert({
+    actor_id: profile.id,
+    actor_role: profile.role,
+    action: 'soft_delete_election',
+    entity_type: 'election',
+    entity_id: electionId,
+    metadata: { title: current.title, previousStatus: current.status },
+  });
+
+  revalidatePath('/');
+  revalidatePath('/history');
+  revalidatePath('/dashboard');
+  redirect('/dashboard');
+}

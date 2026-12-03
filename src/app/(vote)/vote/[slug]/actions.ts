@@ -85,7 +85,6 @@ export async function submitVoteAction(
     return { success: false, error: error.message };
   }
 
-  // Catat log agregat tanpa menyimpan token maupun kandidat terpilih
   await admin.from('audit_logs').insert({
     action: 'vote_cast_success',
     entity_type: 'election',

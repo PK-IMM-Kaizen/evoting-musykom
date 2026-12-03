@@ -1,30 +1,30 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import Link from 'next/link';
 import { Check, CheckCircle2, KeyRound, Send, ShieldCheck } from 'lucide-react';
 import type { PublicElectionDetail } from '@/lib/queries/archives';
 import { submitVoteAction, verifyVoterTokenAction } from './actions';
 
-type Step = 'verify' | 'ballot' | 'confirm' | 'success';
+type Step = 'verify' | 'ballot' | 'confirm';
 
 const STEPS: { key: Step; label: string }[] = [
-  { key: 'verify', label: '1. Verifikasi' },
+  { key: 'verify', label: '1. Verifikasi Token' },
   { key: 'ballot', label: '2. Pilih Kandidat' },
-  { key: 'confirm', label: '3. Konfirmasi' },
-  { key: 'success', label: '4. Selesai' },
+  { key: 'confirm', label: '3. Konfirmasi Pilihan' },
 ];
 
 export function VotingBoothClient({ election }: { election: PublicElectionDetail }) {
   const [step, setStep] = useState<Step>('verify');
   const [token, setToken] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [lastVoteSuccess, setLastVoteSuccess] = useState(false);
   const [selectedByPos, setSelectedByPos] = useState<Record<string, string[]>>({});
   const [isPending, startTransition] = useTransition();
 
   function handleVerify(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setLastVoteSuccess(false);
     startTransition(async () => {
       const res = await verifyVoterTokenAction(election.id, token);
       if (!res.valid) {
@@ -83,7 +83,12 @@ export function VotingBoothClient({ election }: { election: PublicElectionDetail
         setError(res.error || 'Gagal menyimpan suara.');
         return;
       }
-      setStep('success');
+      // Langsung reset ke tahap awal (masukkan token) untuk pemilih berikutnya
+      setToken('');
+      setSelectedByPos({});
+      setError(null);
+      setLastVoteSuccess(true);
+      setStep('verify');
     });
   }
 
@@ -91,9 +96,8 @@ export function VotingBoothClient({ election }: { election: PublicElectionDetail
 
   return (
     <div className="space-y-8">
-      {/* Stepper */}
-      <nav aria-label="Tahapan pemungutan suara" className="mx-auto max-w-2xl">
-        <ol className="grid grid-cols-4 gap-2">
+      <nav aria-label="Tahapan pemungutan suara" className="mx-auto max-w-xl">
+        <ol className="grid grid-cols-3 gap-2">
           {STEPS.map((s, idx) => {
             const isActive = idx === currentIdx;
             const isDone = idx < currentIdx;
@@ -120,6 +124,18 @@ export function VotingBoothClient({ election }: { election: PublicElectionDetail
           onSubmit={handleVerify}
           className="mx-auto max-w-md rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 space-y-5"
         >
+          {lastVoteSuccess && (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                Suara berhasil disimpan secara anonim! Bilik suara siap untuk pemilih berikutnya.
+              </span>
+            </div>
+          )}
+
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]">
               <KeyRound className="h-5 w-5" />
@@ -144,9 +160,13 @@ export function VotingBoothClient({ election }: { election: PublicElectionDetail
             </label>
             <input
               value={token}
-              onChange={(e) => setToken(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                setToken(e.target.value.toUpperCase());
+                if (lastVoteSuccess) setLastVoteSuccess(false);
+              }}
               placeholder="XXXXX-XXXXX"
               required
+              autoFocus
               className="mt-1.5 h-12 w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-page)] px-4 text-center font-mono text-lg font-bold tracking-widest text-[var(--text-primary)] uppercase outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
@@ -302,25 +322,6 @@ export function VotingBoothClient({ election }: { election: PublicElectionDetail
               <Send className="h-4 w-4" />
               {isPending ? 'Mengirim Suara...' : 'Kirim Suara Final'}
             </button>
-          </div>
-        </div>
-      )}
-
-      {step === 'success' && (
-        <div className="mx-auto max-w-md rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-8 text-center space-y-4">
-          <CheckCircle2 className="mx-auto h-12 w-12 text-[var(--brand-primary)]" />
-          <h2 className="text-xl font-bold text-[var(--text-primary)]">Suara Berhasil Disimpan</h2>
-          <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-            Terima kasih telah berpartisipasi. Pilihan Anda telah masuk ke kotak suara secara anonim
-            tanpa terhubung dengan token Anda.
-          </p>
-          <div className="pt-2">
-            <Link
-              href="/"
-              className="inline-flex h-10 items-center justify-center rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-[var(--brand-primary-fg)] transition-all hover:bg-[var(--brand-primary-hover)]"
-            >
-              Kembali ke Beranda
-            </Link>
           </div>
         </div>
       )}
