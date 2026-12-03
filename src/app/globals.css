@@ -3,59 +3,67 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Design Tokens — Civic Editorial System
- * Konfigurabel melalui CSS variables (menunggu finalisasi PD-02).
+ * Design Tokens — Musykom / Kaizen Brand System (PD-02)
+ * Palet utama: Maroon (#661718), Orange (#e28b27), Yellow (#f9cc57), White (#ffffff)
  */
 :root {
-  --bg-page: #faf9f6;
-  --bg-surface: #ffffff;
-  --bg-surface-muted: #f3f2ee;
-  --text-primary: #111315;
-  --text-secondary: #4a505c;
-  --text-muted: #6c7380;
-  --border-default: #e4e2dc;
+  --mk-maroon: #661718;
+  --mk-orange: #e28b27;
+  --mk-yellow: #f9cc57;
+  --mk-white: #ffffff;
 
-  /* Civic Authority Accent */
-  --brand-primary: #14532d;
-  --brand-primary-hover: #166534;
-  --brand-primary-fg: #ffffff;
-  --brand-accent-soft: #ecfdf5;
-  --brand-accent-text: #14532d;
+  --bg-page: #faf8f6;
+  --bg-surface: var(--mk-white);
+  --bg-surface-muted: #f3ecea;
+  --text-primary: #1a1112;
+  --text-secondary: #524546;
+  --text-muted: #78696a;
+  --border-default: #e6dedc;
+
+  --brand-primary: var(--mk-maroon);
+  --brand-primary-hover: #7d1e20;
+  --brand-primary-fg: var(--mk-white);
+  --brand-orange: var(--mk-orange);
+  --brand-yellow: var(--mk-yellow);
+  --brand-accent-soft: #fdf2df;
+  --brand-accent-text: var(--mk-maroon);
 
   /* Semantic Status */
   --status-active-bg: #dcfce7;
   --status-active-fg: #14532d;
-  --status-scheduled-bg: #eff6ff;
-  --status-scheduled-fg: #1e40af;
-  --status-closed-bg: #f3f2ee;
-  --status-closed-fg: #374151;
-  --status-archived-bg: #fef3c7;
-  --status-archived-fg: #92400e;
+  --status-scheduled-bg: #fef3c7;
+  --status-scheduled-fg: #92400e;
+  --status-closed-bg: #f3ecea;
+  --status-closed-fg: #4a3b3c;
+  --status-archived-bg: #fdf2df;
+  --status-archived-fg: #661718;
 }
 
 .dark {
-  --bg-page: #0b0d10;
-  --bg-surface: #13161b;
-  --bg-surface-muted: #1b1f26;
-  --text-primary: #f4f4f5;
-  --text-secondary: #b4bac5;
-  --text-muted: #848b98;
-  --border-default: #232832;
+  --bg-page: #10090a;
+  --bg-surface: #1a1012;
+  --bg-surface-muted: #26181a;
+  --text-primary: #faf7f7;
+  --text-secondary: #d4c6c7;
+  --text-muted: #9e8d8f;
+  --border-default: #301f22;
 
-  --brand-primary: #22c55e;
-  --brand-primary-hover: #4ade80;
-  --brand-primary-fg: #052e16;
-  --brand-accent-soft: #052e16;
-  --brand-accent-text: #86efac;
+  --brand-primary: var(--mk-orange);
+  --brand-primary-hover: var(--mk-yellow);
+  --brand-primary-fg: #1a0708;
+  --brand-orange: var(--mk-orange);
+  --brand-yellow: var(--mk-yellow);
+  --brand-accent-soft: #2e1819;
+  --brand-accent-text: var(--mk-yellow);
 
   --status-active-bg: #052e16;
   --status-active-fg: #86efac;
-  --status-scheduled-bg: #172554;
-  --status-scheduled-fg: #93c5fd;
-  --status-closed-bg: #1b1f26;
-  --status-closed-fg: #cbd5e1;
-  --status-archived-bg: #451a03;
-  --status-archived-fg: #fcd34d;
+  --status-scheduled-bg: #451a03;
+  --status-scheduled-fg: #f9cc57;
+  --status-closed-bg: #26181a;
+  --status-closed-fg: #d4c6c7;
+  --status-archived-bg: #3b1214;
+  --status-archived-fg: #f9cc57;
 }
 
 @theme inline {
@@ -90,4 +98,16 @@ body {
   background-color: var(--bg-page);
   color: var(--text-primary);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+@media print {
+  body.print-qr-mode header,
+  body.print-qr-mode nav,
+  body.print-qr-mode form,
+  body.print-qr-mode section {
+    display: none !important;
+  }
+  body.print-qr-mode #qr-print-poster {
+    display: block !important;
+  }
 }

@@ -7,6 +7,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ElectionScheduleForm } from './ElectionScheduleForm';
 import { AddCandidateForm } from './AddCandidateForm';
 import { TokenManager } from './TokenManager';
+import { CopyVoteLink } from './CopyVoteLink';
 import { revokeTokenAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
@@ -116,6 +117,10 @@ export default async function ManageElectionPage({
         <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">{election.title}</h1>
         <p className="font-mono text-xs text-[var(--text-muted)]">Slug: /{election.slug}</p>
       </div>
+
+      {!election.is_legacy_archive && (
+        <CopyVoteLink slug={election.slug} title={election.title} />
+      )}
 
       <ElectionScheduleForm
         electionId={election.id}

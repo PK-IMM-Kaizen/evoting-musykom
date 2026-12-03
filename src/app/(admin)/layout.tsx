@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { LayoutDashboard, LogOut, PlusCircle, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, LogOut, PlusCircle } from 'lucide-react';
 import { requireRole } from '@/lib/auth/guards';
 import { logoutAction } from '@/app/(auth)/login/actions';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
@@ -18,10 +18,15 @@ export default async function AdminLayout({
           <div className="flex items-center gap-6">
             <Link
               href="/dashboard"
-              className="flex items-center gap-2 text-base font-bold text-[var(--text-primary)]"
+              className="flex items-center gap-2.5 text-base font-bold text-[var(--text-primary)]"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]">
-                <ShieldCheck className="h-4 w-4" />
+              <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-default)] bg-[var(--mk-white)] p-0.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logo/logo-sm.webp"
+                  alt="Logo"
+                  className="h-full w-full object-contain"
+                />
               </span>
               <span>Panel Panlih</span>
             </Link>

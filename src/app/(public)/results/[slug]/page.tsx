@@ -165,7 +165,11 @@ export default async function ElectionResultsPage({
 
                       <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface-muted)]">
                         <div
-                          className="h-full rounded-full bg-[var(--brand-primary)] transition-all duration-500"
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            isWinnerQuota
+                              ? 'bg-gradient-to-r from-[var(--mk-maroon)] via-[var(--mk-orange)] to-[var(--mk-yellow)]'
+                              : 'bg-[var(--text-muted)]/50'
+                          }`}
                           style={{ width: `${Math.min(100, percentage)}%` }}
                         />
                       </div>

@@ -1,8 +1,23 @@
 'use client';
 
+import { useEffect } from 'react';
 import { Moon, Sun } from 'lucide-react';
 
 export function ThemeToggle() {
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('evoting-theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (saved === 'dark' || (!saved && prefersDark)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    } catch {
+      // Abaikan jika localStorage tidak tersedia
+    }
+  }, []);
+
   function toggleTheme() {
     const nextDark = !document.documentElement.classList.contains('dark');
     document.documentElement.classList.toggle('dark', nextDark);

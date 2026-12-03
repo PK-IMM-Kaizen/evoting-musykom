@@ -49,16 +49,18 @@ export default async function HomePage() {
 
         {/* Live System & Integrity Summary Panel */}
         <div className="lg:col-span-5">
-          <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6">
-            <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-4">
-              <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                Ringkasan Portal
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-primary)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                {configured ? 'Terhubung Database' : 'Mode Inisialisasi'}
-              </span>
-            </div>
+          <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]">
+            <div className="h-1.5 w-full bg-gradient-to-r from-[var(--mk-maroon)] via-[var(--mk-orange)] to-[var(--mk-yellow)]" />
+            <div className="p-6">
+              <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-4">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Ringkasan Portal
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-orange)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                  {configured ? 'Terhubung Database' : 'Mode Inisialisasi'}
+                </span>
+              </div>
 
             <div className="grid grid-cols-2 gap-4 border-b border-[var(--border-default)] py-5">
               <div>
@@ -89,6 +91,7 @@ export default async function HomePage() {
                 <span>Arsip historis terkunci read-only melalui kebijakan RLS database.</span>
               </li>
             </ul>
+            </div>
           </div>
         </div>
       </section>

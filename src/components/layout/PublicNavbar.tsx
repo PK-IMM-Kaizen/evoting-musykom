@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { ShieldCheck } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 
 export function PublicNavbar() {
@@ -10,8 +9,13 @@ export function PublicNavbar() {
           href="/"
           className="group flex items-center gap-2.5 text-sm font-bold tracking-tight text-[var(--text-primary)]"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] transition-transform duration-200 group-hover:scale-105">
-            <ShieldCheck className="h-4 w-4" />
+          <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-default)] bg-[var(--mk-white)] p-1 shadow-xs transition-transform duration-200 group-hover:scale-105">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo/logo-sm.webp"
+              alt="Logo E-Voting"
+              className="h-full w-full object-contain"
+            />
           </span>
           <span className="text-base">Portal E-Voting</span>
         </Link>
@@ -39,7 +43,7 @@ export function PublicNavbar() {
           <ThemeToggle />
           <Link
             href="/login"
-            className="ml-1 inline-flex h-9 items-center justify-center rounded-lg bg-[var(--text-primary)] px-3.5 text-xs font-semibold text-[var(--bg-page)] transition-all hover:opacity-90 active:scale-[0.98]"
+            className="ml-1 inline-flex h-9 items-center justify-center rounded-lg bg-[var(--mk-maroon)] px-3.5 text-xs font-semibold text-[var(--mk-white)] transition-all hover:bg-[#7d1e20] active:scale-[0.98]"
           >
             Panel Panlih
           </Link>
