@@ -1,4 +1,6 @@
 import type { NextConfig } from 'next';
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_SERVER } from 'next/constants';
+import { getVoteTokenPepper } from './src/lib/security/tokens';
 
 const nextConfig: NextConfig = {
   images: {
@@ -28,4 +30,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  // Cek saat server start (dev, dev:lan, start, start:lan), bukan saat build:
+  // server tanpa pepper valid tidak boleh menerbitkan atau memverifikasi token.
+  if (phase === PHASE_DEVELOPMENT_SERVER || phase === PHASE_PRODUCTION_SERVER) {
+    getVoteTokenPepper();
+  }
+  return nextConfig;
+}
