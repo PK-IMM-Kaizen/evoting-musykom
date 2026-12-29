@@ -8,10 +8,10 @@ const TOKEN_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
  * Menghasilkan token acak kriptografis (10 karakter, dikelompokkan 5-5 agar mudah dibaca di bilik suara).
  */
 export function generateReadableToken(length = 10): string {
-  const bytes = crypto.randomBytes(length);
+  // randomInt menolak sampel di luar rentang, jadi tidak ada bias modulo (256 % 31 != 0).
   let raw = '';
   for (let i = 0; i < length; i++) {
-    raw += TOKEN_ALPHABET[bytes[i]! % TOKEN_ALPHABET.length];
+    raw += TOKEN_ALPHABET[crypto.randomInt(TOKEN_ALPHABET.length)];
   }
   return `${raw.slice(0, 5)}-${raw.slice(5)}`;
 }
