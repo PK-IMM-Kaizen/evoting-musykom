@@ -8,7 +8,7 @@ Perangkat bilik / panitia ──HTTPS 443──> Caddy ──127.0.0.1:3210─�
 
 - Aplikasi hanya mendengar di `127.0.0.1`, jadi tidak bisa dibuka lewat HTTP dari perangkat lain.
 - Perangkat bilik tidak membutuhkan internet. Foto kandidat diambil lewat server.
-- **Server wajib punya internet.** Bila internet putus, login dan pengiriman suara berhenti. Token tidak hangus, dan pemilih bisa mencoba lagi.
+- **Server wajib punya internet.** Bila internet putus, login dan pengiriman suara berhenti. Lihat [§11](#11-internet-atau-supabase-terputus).
 
 ## 1. Persiapan server
 
@@ -100,7 +100,13 @@ Butuh persetujuan pemilik proyek. Aplikasi versi ini tidak bisa login tanpa migr
 
 ### Memastikan pepper cocok dengan token lama
 
-Masukkan satu token yang belum dipakai di halaman bilik, lalu berhenti sebelum mengirim suara. Verifikasi tidak menghanguskan token. "Token tidak ditemukan" berarti pepper berbeda: jangan mengganti apa pun, dan cari nilai pepper lama. Bila tidak ditemukan, cabut token lama dan terbitkan token baru dengan persetujuan panitia.
+Jalankan di server, lalu ketik satu token yang belum dipakai:
+
+```powershell
+node scripts/check-token-pepper.mjs
+```
+
+Skrip ini hanya membaca. Token tidak tampil saat diketik, tidak dicetak, dan tidak menjadi terpakai. `COCOK` berarti pepper benar. `TIDAK COCOK` berarti pepper berbeda, token salah ketik, atau project Supabase berbeda: jangan mengganti apa pun, dan cari nilai pepper lama. Bila tidak ditemukan, cabut token lama dan terbitkan token baru dengan persetujuan panitia.
 
 ## 8. Menyalakan dan mematikan
 
@@ -143,7 +149,16 @@ Remove-Item Env:PGPASSWORD
 - Versi `pg_dump` tidak boleh lebih lama dari versi Postgres di Supabase.
 - Cadangan ini tidak memuat akun Auth dan file foto. Simpan salinan foto secara terpisah.
 - File backup memuat isi kotak suara. Simpan terenkripsi dan jangan di Git. Simpan pepper di tempat **terpisah**.
-- Uji pemulihan di Postgres lokal, bukan di project yang dipakai. Error `profiles_id_fkey` wajar bila akun Auth belum ada di tujuan. Suara, token, dan hasil tetap pulih. Cocokkan jumlah barisnya.
+- Uji pemulihan di Postgres lokal, bukan di project yang dipakai:
+
+  ```powershell
+  $env:TEST_DATABASE_URL = "postgres://postgres@127.0.0.1:5432/postgres"
+  $env:PG_BIN = "C:\Program Files\PostgreSQL\18\bin"
+  node scripts/verify-backup.mjs evoting.dump
+  ```
+
+  Skrip memulihkan backup ke database sementara, mencetak ukuran, SHA-256, dan jumlah data, mencoba migrasi 0005 di salinan itu, lalu menghapus database sementaranya. Lanjutkan migrasi hanya bila hasilnya `LULUS`. Cocokkan jumlahnya dengan hasil `before_0005.sql` dari Supabase.
+- Bila memulihkan ke project baru, error `profiles_id_fkey` wajar selama akun Auth belum ada di tujuan. Suara, token, dan hasil tetap pulih.
 - Jangan memulihkan backup saat pemilihan berjalan: suara setelah backup hilang, dan token terpakai bisa dipakai lagi.
 
 Bila komputer server rusak: siapkan komputer cadangan dengan commit yang sama, `.env.local` yang sama, serta nama dan IP yang sama. Dengan opsi A, CA baru harus dipasang lagi di perangkat bilik. Coba prosedur ini sebelum hari pemilihan.
@@ -161,3 +176,36 @@ Bila komputer server rusak: siapkan komputer cadangan dengan commit yang sama, `
 | "Terlalu banyak percobaan masuk." | Tunggu 15 menit |
 | Semua token "tidak ditemukan" | `VOTE_TOKEN_PEPPER` berbeda dari saat token dibuat |
 | Server tidak mau menyala dan menyebut `VOTE_TOKEN_PEPPER` | Pepper kosong, terlalu pendek, atau memakai nilai contoh |
+
+## 11. Internet atau Supabase terputus
+
+| Yang terlihat | Keadaan data |
+|---|---|
+| "Layanan sedang terganggu" di halaman | Tidak ada yang berubah. Token yang belum dipakai tetap berlaku |
+| "Koneksi terputus sebelum jawaban server diterima" setelah mengirim suara | Belum pasti. Suara mungkin sudah tersimpan |
+
+1. Minta pemilih tetap di bilik dan tidak menutup halaman. Pilihannya masih ada di layar.
+2. Pindahkan server ke internet cadangan. Aplikasi tidak perlu dinyalakan ulang.
+3. Tekan **Kirim Suara Final** sekali lagi. Suara dan status token disimpan dalam satu transaksi, jadi token yang sama tidak bisa menghasilkan dua suara.
+4. Bila muncul "kemungkinan besar sudah tersimpan", periksa token itu di panel dengan 4 karakter terakhirnya. Status **Terpakai** berarti suara sudah masuk.
+
+Bila gangguan lama, hentikan antrean. Setelah pulih, perpanjang waktu selesai di panel bila perlu, dan catat kejadiannya di berita acara.
+
+Server berhenti menunggu Supabase setelah 10 detik.
+
+## 12. Gladi dan daftar periksa
+
+Gunakan pemilihan terpisah dengan kandidat dan token fiktif, dari perangkat bilik yang sebenarnya.
+
+- [ ] Login administrator dan panitia berhasil. Akun tanpa role panel ditolak.
+- [ ] Pemilihan, kandidat dengan foto, dan token dibuat. Token dibagikan.
+- [ ] Suara berhasil. Token yang sama, token salah, dan token dicabut ditolak.
+- [ ] Beberapa bilik mengirim bersamaan. Jumlah suara sama dengan jumlah token terpakai.
+- [ ] Hasil tidak terbuka sebelum waktunya sesuai pengaturan.
+- [ ] Internet server dicabut saat pemilih mengirim suara, lalu dipasang lagi ([§11](#11-internet-atau-supabase-terputus)).
+- [ ] Server dimatikan dan dinyalakan lagi. Pemungutan suara bisa dilanjutkan.
+- [ ] Pemeriksaan [§8](#8-menyalakan-dan-mematikan) lulus dari perangkat bilik.
+- [ ] Pemilihan ditutup, hasil cocok dengan pilihan yang dicatat saat gladi, dan audit log berisi tindakan panitia.
+- [ ] Backup dibuat dan `verify-backup.mjs` menghasilkan `LULUS`.
+
+Sebelum pemilihan nyata: project Supabase aktif, backup terbaru lulus uji, pepper cocok, jam server benar, internet cadangan dan UPS siap.

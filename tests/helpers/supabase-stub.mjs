@@ -21,7 +21,8 @@ const value = (v) => (v && typeof v === 'object' ? JSON.stringify(v) : v);
 
 export async function startSupabaseStub(db, { port = 0, password = 'contoh-sandi' } = {}) {
   const storage = new Map();
-  const state = { failOn: null, storage };
+  // drop: 'before' = koneksi putus sebelum diproses, 'after' = putus setelah tersimpan, 'hang' = tidak dijawab.
+  const state = { failOn: null, drop: null, storage };
 
   const server = http.createServer(async (req, res) => {
     const chunks = [];
@@ -30,6 +31,7 @@ export async function startSupabaseStub(db, { port = 0, password = 'contoh-sandi
     const url = new URL(req.url, 'http://x');
     const path = url.pathname;
     const send = (status, data, headers = {}) => {
+      if (state.drop === 'after') return req.socket.destroy();
       res.writeHead(status, { 'content-type': 'application/json', ...headers });
       res.end(data === undefined || req.method === 'HEAD' ? '' : JSON.stringify(data));
     };
@@ -45,6 +47,8 @@ export async function startSupabaseStub(db, { port = 0, password = 'contoh-sandi
     });
 
     try {
+      if (state.drop === 'before') return req.socket.destroy();
+      if (state.drop === 'hang') return;
       if (state.failOn && path.includes(state.failOn))
         return send(500, { code: 'XX000', message: 'rahasia internal: tabel x kolom y' });
 

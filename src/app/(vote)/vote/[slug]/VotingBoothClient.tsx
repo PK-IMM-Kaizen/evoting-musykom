@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { Check, CheckCircle2, KeyRound, Send, ShieldCheck } from 'lucide-react';
 import type { PublicElectionDetail } from '@/lib/queries/archives';
-import { submitVoteAction, verifyVoterTokenAction } from './actions';
+import { submitVoteAction, verifyVoterTokenAction, type SubmitVoteResult } from './actions';
 
 type Step = 'verify' | 'ballot' | 'confirm';
 
@@ -87,13 +87,16 @@ export function VotingBoothClient({ election }: { election: PublicElectionDetail
         position_id: pos.id,
         candidate_ids: selectedByPos[pos.id] ?? [],
       }));
-      let res;
+      let res: SubmitVoteResult;
       try {
         res = await submitVoteAction(election.id, token, payload);
       } catch {
+        res = { success: false, uncertain: true };
+      }
+      if (res.uncertain) {
         setSubmitUncertain(true);
         setError(
-          'Koneksi terputus sebelum jawaban server diterima. Tekan Kirim Suara Final sekali lagi. Suara tidak akan tercatat dua kali.'
+          'Koneksi terputus sebelum jawaban server diterima. Tekan Kirim Suara Final sekali lagi. Suara tidak akan tercatat dua kali. Bila tetap gagal, hubungi panitia.'
         );
         return;
       }

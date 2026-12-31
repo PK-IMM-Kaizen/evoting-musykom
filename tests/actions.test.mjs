@@ -1,5 +1,6 @@
 import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import sharp from 'sharp';
 import { createTestDb, skip } from './helpers/db.mjs';
 import { fakeJwt, startSupabaseStub } from './helpers/supabase-stub.mjs';
@@ -34,6 +35,7 @@ describe('Server Action', { skip }, () => {
     request.headers = new Headers();
     delete process.env.TRUST_PROXY_IP;
     api.failOn = null;
+    api.drop = null;
     errors.length = 0;
     await db.q('delete from private.rate_limit_counters');
   });
@@ -518,6 +520,86 @@ describe('Server Action', { skip }, () => {
       assert.equal((await vote.verifyVoterTokenAction(e.id, 'A'.repeat(65))).valid, false);
       assert.deepEqual(await vote.verifyVoterTokenAction(e.id, raw), { valid: true });
     });
+  });
+
+  describe('internet server putus', () => {
+    const count = async (e) =>
+      (
+        await db.q(
+          `select (select count(*)::int from votes where election_id = $1) suara,
+                  (select count(*)::int from voter_tokens where election_id = $1 and is_used) terpakai`,
+          [e.id]
+        )
+      )[0];
+
+    test('putus sebelum sampai, atau tidak dijawab: token tetap utuh, kirim ulang berhasil', async (t) => {
+      const timeout = AbortSignal.timeout;
+      const mock = t.mock.method(AbortSignal, 'timeout', () => timeout.call(AbortSignal, 200));
+      const e = await db.addElection({ max: 1 });
+      for (const drop of ['before', 'hang']) {
+        const before = await count(e);
+        const raw = await addToken(e);
+        api.drop = drop;
+        const lost = await vote.submitVoteAction(e.id, raw, pick(e, 0));
+        assert.deepEqual([lost.success, lost.uncertain], [false, true], drop);
+        assert.deepEqual(await count(e), before);
+        api.drop = null;
+        assert.deepEqual(await vote.submitVoteAction(e.id, raw, pick(e, 0)), { success: true });
+      }
+      assert.deepEqual(await count(e), { suara: 2, terpakai: 2 });
+      assert.ok(mock.mock.calls.every((c) => c.arguments[0] === 10_000));
+    });
+
+    test('putus setelah tersimpan: kirim ulang tidak menggandakan suara', async () => {
+      const e = await db.addElection({ max: 1 });
+      const raw = await addToken(e);
+      api.drop = 'after';
+      assert.equal((await vote.submitVoteAction(e.id, raw, pick(e, 0))).uncertain, true);
+      api.drop = null;
+      const again = await vote.submitVoteAction(e.id, raw, pick(e, 1));
+      assert.deepEqual([again.success, again.tokenUsed, again.uncertain], [false, true, false]);
+      assert.deepEqual(await count(e), { suara: 1, terpakai: 1 });
+    });
+
+    test('halaman melaporkan gangguan, bukan "tidak ditemukan" atau hasil 0', async () => {
+      const queries = await import('../src/lib/queries/archives.ts');
+      const e = await db.addElection({ visibility: 'live' });
+      assert.equal((await queries.getPublicElectionResultsBySlug(e.slug)).election.id, e.id);
+      assert.equal(await queries.getPublicElectionDetailBySlug('tidak-ada'), null);
+      api.failOn = '/rest/v1/elections';
+      await assert.rejects(queries.getPublicElectionDetailBySlug(e.slug));
+      await assert.rejects(queries.getPublicHomeData());
+      await assert.rejects(queries.getPublicHistoricalElections());
+      api.failOn = '/rpc/get_election_results';
+      await assert.rejects(queries.getPublicElectionResultsBySlug(e.slug));
+    });
+  });
+
+  test('check-token-pepper: menjawab cocok atau tidak, tanpa mencetak token dan tanpa memakainya', async () => {
+    const e = await db.addElection();
+    const raw = await addToken(e);
+    const run = (pepper) =>
+      new Promise((resolve) => {
+        const child = spawn(process.execPath, ['scripts/check-token-pepper.mjs'], {
+          env: { ...process.env, VOTE_TOKEN_PEPPER: pepper },
+        });
+        let out = '';
+        child.stdout.on('data', (d) => (out += d));
+        child.stderr.on('data', (d) => (out += d));
+        child.on('close', (code) => resolve({ code, out }));
+        child.stdin.end(`${raw}\n`);
+      });
+    const same = await run(process.env.VOTE_TOKEN_PEPPER);
+    const other = await run('pepper-lain-dummy-0123456789');
+    assert.deepEqual([same.code, other.code], [0, 1], same.out + other.out);
+    assert.match(same.out, /^.*COCOK.*belum dipakai/m);
+    assert.match(other.out, /TIDAK COCOK/);
+    for (const { out } of [same, other]) {
+      assert.ok(!out.includes(raw) && !out.includes(tokens.normalizeToken(raw)));
+      assert.ok(!out.includes('dummy'));
+    }
+    const [row] = await db.q('select is_used from voter_tokens where election_id = $1', [e.id]);
+    assert.equal(row.is_used, false);
   });
 
   test('metadata audit hanya memuat kunci yang diizinkan', async () => {

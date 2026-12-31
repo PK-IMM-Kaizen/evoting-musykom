@@ -118,6 +118,8 @@ export interface SubmitVoteResult {
   success: boolean;
   error?: string;
   tokenUsed?: boolean;
+  /** Jawaban database tidak diterima: suara mungkin sudah tersimpan. Aman dikirim ulang. */
+  uncertain?: boolean;
 }
 
 export async function submitVoteAction(
@@ -148,9 +150,10 @@ export async function submitVoteAction(
       success: false,
       error: message,
       tokenUsed: message.startsWith('Token ini sudah pernah digunakan'),
+      uncertain: error.code !== 'P0001',
     };
   } catch (error) {
     logServerError('kirim suara', error);
-    return { success: false, error: SERVICE_ERROR };
+    return { success: false, error: SERVICE_ERROR, uncertain: true };
   }
 }

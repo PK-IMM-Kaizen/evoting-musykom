@@ -45,7 +45,8 @@ export default async function ManageElectionPage({
     .select('*')
     .eq('id', id)
     .is('deleted_at', null)
-    .maybeSingle();
+    .maybeSingle()
+    .throwOnError();
 
   if (!election) {
     notFound();
@@ -56,7 +57,8 @@ export default async function ManageElectionPage({
     supabase
       .from('voter_tokens')
       .select('id', { count: 'exact', head: true })
-      .eq('election_id', election.id);
+      .eq('election_id', election.id)
+      .throwOnError();
   let tokenQuery = supabase
     .from('voter_tokens')
     .select('id, token_hint, is_used, is_revoked, created_at')
@@ -75,13 +77,15 @@ export default async function ManageElectionPage({
       .from('positions')
       .select('id, title, min_choices, max_choices')
       .eq('election_id', election.id)
-      .order('sort_order', { ascending: true }),
-    tokenQuery.order('created_at', { ascending: false }).limit(TOKEN_LIST_LIMIT),
+      .order('sort_order', { ascending: true })
+      .throwOnError(),
+    tokenQuery.order('created_at', { ascending: false }).limit(TOKEN_LIST_LIMIT).throwOnError(),
     supabase
       .from('archive_result_snapshots')
       .select('total_tokens_issued, total_tokens_used')
       .eq('election_id', election.id)
-      .limit(1),
+      .limit(1)
+      .throwOnError(),
     countTokens(),
     countTokens().eq('is_revoked', false),
     countTokens().eq('is_used', true),
@@ -96,6 +100,7 @@ export default async function ManageElectionPage({
           .in('position_id', positionIds)
           .is('deleted_at', null)
           .order('candidate_number', { ascending: true })
+          .throwOnError()
       : { data: [] };
 
   const readOnly =

@@ -111,29 +111,32 @@ export async function getPublicHistoricalElections(): Promise<{
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase
+  // throwOnError: saat Supabase tidak terjangkau, tampilkan gangguan, bukan daftar kosong atau 0 suara.
+  const { data } = await supabase
     .from('elections')
     .select(
       'id, title, slug, description, status, result_visibility, is_legacy_archive, starts_at, ends_at'
     )
     .in('status', ['closed', 'archived'])
     .is('deleted_at', null)
-    .order('ends_at', { ascending: false, nullsFirst: false });
-
-  if (error || !data) {
-    return { configured: true, elections: [] };
-  }
+    .order('ends_at', { ascending: false, nullsFirst: false })
+    .throwOnError();
 
   const electionIds = data.map((row) => row.id);
   const [{ data: positionRows }, { data: snapshotRows }] = await Promise.all([
     electionIds.length > 0
-      ? supabase.from('positions').select('id, election_id').in('election_id', electionIds)
+      ? supabase
+          .from('positions')
+          .select('id, election_id')
+          .in('election_id', electionIds)
+          .throwOnError()
       : Promise.resolve({ data: [] }),
     electionIds.length > 0
       ? supabase
           .from('archive_result_snapshots')
           .select('election_id, total_tokens_issued, total_tokens_used')
           .in('election_id', electionIds)
+          .throwOnError()
       : Promise.resolve({ data: [] }),
   ]);
 
@@ -154,6 +157,7 @@ export async function getPublicHistoricalElections(): Promise<{
           .in('position_id', positionIds)
           .is('deleted_at', null)
           .order('candidate_number', { ascending: true })
+          .throwOnError()
       : { data: [] };
 
   const photoMap = new Map<string, string[]>();
@@ -216,20 +220,26 @@ export async function getPublicHomeData(): Promise<{
       )
       .in('status', ['active', 'scheduled'])
       .is('deleted_at', null)
-      .order('starts_at', { ascending: true, nullsFirst: false }),
+      .order('starts_at', { ascending: true, nullsFirst: false })
+      .throwOnError(),
     supabase
       .from('announcements')
       .select('id, title, content, created_at')
       .eq('is_published', true)
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
-      .limit(6),
+      .limit(6)
+      .throwOnError(),
   ]);
 
   const electionIds = (elections ?? []).map((e) => e.id);
   const { data: positionRows } =
     electionIds.length > 0
-      ? await supabase.from('positions').select('election_id').in('election_id', electionIds)
+      ? await supabase
+          .from('positions')
+          .select('election_id')
+          .in('election_id', electionIds)
+          .throwOnError()
       : { data: [] };
 
   const countMap = new Map<string, number>();
@@ -268,7 +278,7 @@ export async function getPublicElectionDetailBySlug(
   if (!isSupabaseConfigured()) return null;
 
   const supabase = await createClient();
-  const { data: election, error } = await supabase
+  const { data: election } = await supabase
     .from('elections')
     .select(
       'id, title, slug, description, status, result_visibility, is_legacy_archive, starts_at, ends_at'
@@ -276,15 +286,17 @@ export async function getPublicElectionDetailBySlug(
     .eq('slug', slug)
     .neq('status', 'draft')
     .is('deleted_at', null)
-    .maybeSingle();
+    .maybeSingle()
+    .throwOnError();
 
-  if (error || !election) return null;
+  if (!election) return null;
 
   const { data: positions } = await supabase
     .from('positions')
     .select('id, title, min_choices, max_choices, sort_order')
     .eq('election_id', election.id)
-    .order('sort_order', { ascending: true });
+    .order('sort_order', { ascending: true })
+    .throwOnError();
 
   const positionIds = (positions ?? []).map((p) => p.id);
   const { data: candidates } =
@@ -295,6 +307,7 @@ export async function getPublicElectionDetailBySlug(
           .in('position_id', positionIds)
           .is('deleted_at', null)
           .order('candidate_number', { ascending: true })
+          .throwOnError()
       : { data: [] };
 
   const mappedPositions: PublicPositionWithCandidates[] = (positions ?? []).map((pos) => ({
@@ -351,9 +364,9 @@ export async function getPublicElectionResultsBySlug(
   }
 
   const supabase = await createClient();
-  const { data: rpcRows, error: rpcErr } = await supabase.rpc('get_election_results', {
-    p_election_id: detail.id,
-  });
+  const { data: rpcRows } = await supabase
+    .rpc('get_election_results', { p_election_id: detail.id })
+    .throwOnError();
 
   let rowsToUse: {
     position_id: string;
@@ -363,7 +376,7 @@ export async function getPublicElectionResultsBySlug(
     total_tokens_used: number;
   }[] = [];
 
-  if (!rpcErr && Array.isArray(rpcRows) && rpcRows.length > 0) {
+  if (Array.isArray(rpcRows) && rpcRows.length > 0) {
     rowsToUse = rpcRows.map((r) => ({
       position_id: r.position_id,
       candidate_id: r.candidate_id,
@@ -375,7 +388,8 @@ export async function getPublicElectionResultsBySlug(
     const { data: snapshots } = await supabase
       .from('archive_result_snapshots')
       .select('position_id, candidate_id, final_vote_count, total_tokens_issued, total_tokens_used')
-      .eq('election_id', detail.id);
+      .eq('election_id', detail.id)
+      .throwOnError();
 
     rowsToUse = (snapshots ?? []).map((s) => ({
       position_id: s.position_id,
