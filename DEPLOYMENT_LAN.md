@@ -1,0 +1,163 @@
+# Deployment LAN E-Voting
+
+Aplikasi berjalan di satu komputer server milik organisasi dan hanya dibuka dari jaringan lokal. Database tetap di Supabase (cloud). Jangan membuat port forwarding, tunnel, atau deployment publik.
+
+```text
+Perangkat bilik / panitia ──HTTPS 443──> Caddy ──127.0.0.1:3210──> Next.js ──HTTPS, internet──> Supabase
+```
+
+- Aplikasi hanya mendengar di `127.0.0.1`, jadi tidak bisa dibuka lewat HTTP dari perangkat lain.
+- Perangkat bilik tidak membutuhkan internet. Foto kandidat diambil lewat server.
+- **Server wajib punya internet.** Bila internet putus, login dan pengiriman suara berhenti. Token tidak hangus, dan pemilih bisa mencoba lagi.
+
+## 1. Persiapan server
+
+1. Gunakan komputer khusus milik organisasi: Windows terbaru, disk terenkripsi (BitLocker), kunci layar, dan satu akun pengguna yang dipegang maintainer.
+2. Pasang Node.js 24 dan [Caddy](https://caddyserver.com/download). Cocokkan checksum unduhan Caddy dengan halaman rilisnya.
+3. Matikan mode tidur dan jadwal restart Windows Update selama pemilihan. Siapkan UPS atau baterai, serta internet cadangan.
+4. Pastikan jam komputer tersinkron. Sertifikat HTTPS gagal bila jam meleset.
+5. Beri alamat IP tetap lewat DHCP reservation di router.
+
+## 2. Nama alamat
+
+Contoh di panduan ini memakai `evoting.internal`. Tambahkan nama itu di DNS lokal router dan arahkan ke IP server. Bila router tidak mendukungnya, isi file `hosts` di setiap perangkat bilik. HP umumnya tidak bisa memakai cara `hosts`.
+
+Alamat ini masuk ke QR, jadi tentukan sebelum mencetak.
+
+## 3. Sertifikat HTTPS
+
+| | A. CA internal Caddy | B. Sertifikat publik untuk domain organisasi |
+|---|---|---|
+| Cocok untuk | perangkat bilik milik organisasi | HP pribadi pemilih |
+| Pemasangan | root CA dipasang di setiap perangkat | tidak ada pemasangan di perangkat |
+| Kebutuhan | konfigurasi bawaan repository | domain dan validasi DNS; server tetap tidak dibuka ke internet |
+| Status | sudah diuji di satu komputer | belum diuji |
+
+**Jangan meminta pemilih memasang root CA di HP pribadi atau mengabaikan peringatan sertifikat.** Untuk HP pribadi, gunakan opsi B.
+
+Opsi A, setelah Caddy pertama kali dijalankan:
+
+1. Ambil `%AppData%\Caddy\pki\authorities\local\root.crt`. File ini boleh disalin ke perangkat bilik.
+2. **Jangan pernah menyalin `root.key`** dari folder yang sama. Pemegangnya bisa memalsukan situs apa pun di perangkat yang memercayai CA ini.
+3. Di Windows, pasang di setiap perangkat bilik (PowerShell sebagai Administrator):
+   ```powershell
+   Import-Certificate -FilePath .\root.crt -CertStoreLocation Cert:\LocalMachine\Root
+   ```
+4. Setelah pemilihan selesai, hapus CA itu dari perangkat yang dipinjam.
+
+## 4. Konfigurasi
+
+`.env.local` di server (tidak masuk Git):
+
+| Variabel | Isi |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | dari project Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | rahasia, hanya di server |
+| `VOTE_TOKEN_PEPPER` | rahasia, sama dengan saat token dibuat |
+| `TRUST_PROXY_IP` | `1`, supaya batas percobaan login dihitung per perangkat |
+
+Isi `TRUST_PROXY_IP=1` hanya bila aplikasi dijalankan di belakang `deploy/Caddyfile`. Tanpa itu, alamat IP bisa dipalsukan.
+
+`deploy/.env.caddy` (tidak masuk Git):
+
+```text
+EVOTING_HOST=evoting.internal
+PANEL_IPS=192.168.10.10 192.168.10.11
+```
+
+`PANEL_IPS` berisi IP komputer panitia. Ini hanya lapisan tambahan: IP bisa ditiru, dan role tetap diperiksa aplikasi. Bila panel dibuka di server sendiri, tambahkan IP server dan `127.0.0.1`.
+
+Batasi izin baca `.env.local` untuk akun yang menjalankan aplikasi. `DATABASE_URL` tidak dipakai aplikasi, jadi jangan menyimpannya di server.
+
+## 5. Firewall dan Wi-Fi
+
+PowerShell sebagai Administrator, dengan profil jaringan **Private**:
+
+```powershell
+New-NetFirewallRule -DisplayName "E-Voting HTTPS" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80,443 -RemoteAddress LocalSubnet -Profile Private
+```
+
+- Port 80 hanya mengalihkan ke HTTPS.
+- Ganti `LocalSubnet` dengan daftar IP bila perangkat biliknya tetap.
+- Hapus izin lama untuk port 3000 dan aturan umum Node.js bila ada.
+- Gunakan Wi-Fi khusus pemilihan (WPA2/WPA3) dengan kata sandi yang tidak dibagikan ke umum. Matikan UPnP dan port forwarding di router.
+
+## 6. Supabase
+
+- Matikan pendaftaran mandiri di **Authentication**. Aktifkan MFA untuk semua akun pemilik project di dashboard Supabase.
+- Koneksi aplikasi memakai API HTTPS. Untuk koneksi Postgres langsung (backup), gunakan `sslmode=verify-full` dengan sertifikat CA dari **Database Settings → SSL Configuration**.
+- Project gratis dihentikan sementara setelah sekitar satu minggu tanpa aktivitas. Buka project paling lambat seminggu sebelum pemilihan dan periksa lagi pada H-1, atau gunakan paket berbayar selama masa pemilihan.
+
+## 7. Migrasi 0005
+
+Butuh persetujuan pemilik proyek. Aplikasi versi ini tidak bisa login tanpa migrasi 0005.
+
+1. Pastikan project yang terbuka benar, dan tidak ada pemilihan aktif.
+2. Jalankan `supabase/checks/before_0005.sql` di SQL Editor. Skrip ini hanya membaca. Hentikan bila ada hasil di luar nilai yang tertulis.
+3. Buat backup ([§9](#9-backup-dan-pemulihan)) dan uji pemulihannya.
+4. Jalankan `0005_security_hardening.sql`. Seluruh isinya satu transaksi: bila gagal, tidak ada yang berubah.
+5. Jalankan lagi skrip pemeriksaan. Baris 1 harus `SUDAH`, dan jumlah token, suara, dan arsip harus sama.
+
+### Memastikan pepper cocok dengan token lama
+
+Masukkan satu token yang belum dipakai di halaman bilik, lalu berhenti sebelum mengirim suara. Verifikasi tidak menghanguskan token. "Token tidak ditemukan" berarti pepper berbeda: jangan mengganti apa pun, dan cari nilai pepper lama. Bila tidak ditemukan, cabut token lama dan terbitkan token baru dengan persetujuan panitia.
+
+## 8. Menyalakan dan mematikan
+
+Sekali setiap ada versi baru atau perubahan `NEXT_PUBLIC_*`:
+
+```powershell
+npm ci
+npm run build
+```
+
+Menyalakan, di dua jendela PowerShell terpisah:
+
+```powershell
+npm start            # aplikasi di 127.0.0.1:3210
+npm run start:https  # Caddy di port 443
+```
+
+Pemeriksaan sebelum bilik dibuka:
+
+1. Dari perangkat bilik, `https://evoting.internal` terbuka tanpa peringatan sertifikat.
+2. `http://<IP server>:3210` **tidak** bisa dibuka dari perangkat bilik.
+3. `/login` ditolak (403) dari perangkat bilik dan terbuka dari komputer panitia.
+4. Beranda menampilkan data, bukan pesan error. `/api/health` tidak menguji koneksi database.
+5. Satu suara berhasil di pemilihan **uji coba** yang terpisah.
+
+Mematikan: ubah status pemilihan ke **Selesai**, tekan `Ctrl+C` di jendela Caddy, lalu di jendela aplikasi. Suara tersimpan di Supabase, jadi mematikan server tidak menghapusnya.
+
+Jangan menjalankan `npm run dev` atau `dev:lan` untuk pemilihan. Jangan mengaktifkan access log Caddy.
+
+## 9. Backup dan pemulihan
+
+Waktu backup: sebelum migrasi, setelah persiapan selesai, dan setelah pemilihan ditutup.
+
+```powershell
+$env:PGPASSWORD = Read-Host "Kata sandi database"
+pg_dump "host=<host pooler> port=5432 user=postgres.<ref> dbname=postgres sslmode=verify-full sslrootcert=supabase-ca.crt" -Fc -n public -f evoting.dump
+Remove-Item Env:PGPASSWORD
+```
+
+- Versi `pg_dump` tidak boleh lebih lama dari versi Postgres di Supabase.
+- Cadangan ini tidak memuat akun Auth dan file foto. Simpan salinan foto secara terpisah.
+- File backup memuat isi kotak suara. Simpan terenkripsi dan jangan di Git. Simpan pepper di tempat **terpisah**.
+- Uji pemulihan di Postgres lokal, bukan di project yang dipakai. Error `profiles_id_fkey` wajar bila akun Auth belum ada di tujuan. Suara, token, dan hasil tetap pulih. Cocokkan jumlah barisnya.
+- Jangan memulihkan backup saat pemilihan berjalan: suara setelah backup hilang, dan token terpakai bisa dipakai lagi.
+
+Bila komputer server rusak: siapkan komputer cadangan dengan commit yang sama, `.env.local` yang sama, serta nama dan IP yang sama. Dengan opsi A, CA baru harus dipasang lagi di perangkat bilik. Coba prosedur ini sebelum hari pemilihan.
+
+## 10. Troubleshooting
+
+| Gejala | Penyebab dan tindakan |
+|---|---|
+| Peringatan sertifikat | Root CA belum dipasang, atau jam perangkat salah |
+| Nama tidak ditemukan | DNS router belum diisi, atau perangkat memakai data seluler |
+| 502 dari Caddy | Aplikasi belum menyala di port 3210 |
+| Login berhasil tetapi kembali ke `/login` | Dibuka lewat HTTP. Gunakan alamat HTTPS |
+| "Panel hanya dapat dibuka dari komputer panitia." | IP komputer belum ada di `PANEL_IPS` |
+| "Layanan masuk sedang bermasalah." | Internet putus, project Supabase berhenti, atau migrasi 0005 belum diterapkan |
+| "Terlalu banyak percobaan masuk." | Tunggu 15 menit |
+| Semua token "tidak ditemukan" | `VOTE_TOKEN_PEPPER` berbeda dari saat token dibuat |
+| Server tidak mau menyala dan menyebut `VOTE_TOKEN_PEPPER` | Pepper kosong, terlalu pendek, atau memakai nilai contoh |

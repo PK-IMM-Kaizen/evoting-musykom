@@ -27,12 +27,7 @@ node scripts/create-superadmin.mjs superadmin@organisasi.org PasswordKuat123 "Su
   npm install
   npm run dev
   ```
-- Untuk **beberapa perangkat bilik suara dalam 1 Wi-Fi / LAN** (tanpa hosting publik):
-  ```bash
-  npm run build
-  npm run start:lan
-  ```
-  *(`npm run dev:lan` hanya untuk pengembangan dengan data fiktif, jangan untuk pemilihan sungguhan.)* Pastikan seluruh perangkat berada di jaringan Wi-Fi yang sama dan port `3000` diizinkan di Windows Firewall. Panel Panlih otomatis mendeteksi IP LAN komputer server untuk link & QR Code bilik suara.
+- Untuk **bilik suara di LAN**, ikuti [DEPLOYMENT_LAN.md](./DEPLOYMENT_LAN.md). Buka panel lewat alamat HTTPS yang sama dengan pemilih, karena link dan QR Code mengikuti alamat yang sedang dibuka.
 
 ---
 
