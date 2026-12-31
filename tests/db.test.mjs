@@ -1,5 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createTestDb, skip } from './helpers/db.mjs';
 
 const count = async (db, sql, params) => Number((await db.q(sql, params))[0].n);
@@ -588,7 +589,22 @@ test(
           `select (select json_agg(v) from votes v) v, (select json_agg(t order by id) from voter_tokens t) t, (select json_agg(x) from elections x) e`
         );
       const beforeRows = await dump();
+      const check = readFileSync(
+        new URL('../supabase/checks/before_0005.sql', import.meta.url),
+        'utf8'
+      );
+      const runCheck = async () => {
+        const res = await db.runAsOwner(`begin read only; ${check}; commit`);
+        return Object.fromEntries(res[1].rows.map((r) => [r.urutan, r.hasil]));
+      };
+      const found = await runCheck();
+      assert.deepEqual(
+        [found[1], found[2], found[3], found[5], found[7], found[8], found[9], found[12]],
+        ['BELUM', '10', '0', '1', '1', '1 / 1', '0', 'tidak ada']
+      );
       await db.migrate('0004~', '0005');
+      const after = await runCheck();
+      assert.deepEqual([after[1], after[12]], ['SUDAH', 'tidak ada']);
       assert.deepEqual(await dump(), beforeRows);
       await e.vote(e.hashes[1], [e.cands[1]]);
       await assert.rejects(e.vote(e.hashes[0], [e.cands[1]]), /sudah pernah digunakan/);

@@ -22,15 +22,26 @@ const BOOTSTRAP = `
   alter table storage.objects enable row level security;
   grant usage on schema public, auth, storage to anon, authenticated, service_role;
   grant all on storage.objects to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+  -- Di Supabase, migrasi dijalankan role "postgres" yang BUKAN superuser. evoting_owner menirunya.
+  grant all on schema public to evoting_owner;
+  grant usage on schema auth, storage to evoting_owner;
+  grant references, select on auth.users to evoting_owner;
+  alter table storage.buckets owner to evoting_owner;
+  alter table storage.objects owner to evoting_owner;
+  alter default privileges for role evoting_owner in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges for role evoting_owner in schema public grant execute on functions to anon, authenticated, service_role;
 `;
 
 export async function createTestDb({ upTo = '9999' } = {}) {
   const name = `evoting_test_${randomBytes(6).toString('hex')}`;
   const root = new pg.Client(TEST_URL);
   await root.connect();
-  for (const role of ['anon nologin', 'authenticated nologin', 'service_role nologin bypassrls']) {
+  for (const role of [
+    'anon nologin',
+    'authenticated nologin',
+    'service_role nologin bypassrls',
+    'evoting_owner nologin bypassrls',
+  ]) {
     await root.query(`create role ${role}`).catch((e) => {
       if (!['42710', '23505'].includes(e.code)) throw e;
     });
@@ -40,14 +51,28 @@ export async function createTestDb({ upTo = '9999' } = {}) {
   url.pathname = `/${name}`;
   const pool = new pg.Pool({ connectionString: url.href, max: 25 });
   await pool.query(BOOTSTRAP);
+  await pool.query(`grant create on database ${name} to evoting_owner`);
 
   const dir = new URL('../../supabase/migrations/', import.meta.url);
   const files = readdirSync(dir)
     .filter((f) => f.endsWith('.sql'))
     .sort();
+  const runAsOwner = async (sql) => {
+    const c = await pool.connect();
+    try {
+      await c.query('set role evoting_owner');
+      const res = await c.query(sql);
+      await c.query('reset role');
+      c.release();
+      return res;
+    } catch (e) {
+      c.release(true);
+      throw e;
+    }
+  };
   const migrate = async (from, to) => {
     for (const f of files) {
-      if (f > from && f <= `${to}~`) await pool.query(readFileSync(new URL(f, dir), 'utf8'));
+      if (f > from && f <= `${to}~`) await runAsOwner(readFileSync(new URL(f, dir), 'utf8'));
     }
   };
   await migrate('', upTo);
@@ -141,5 +166,5 @@ export async function createTestDb({ upTo = '9999' } = {}) {
       ]);
     return { id: e.id, slug, position: p.id, cands, hashes, vote };
   };
-  return { pool, q, as, close, users, addUsers, addElection, migrate };
+  return { pool, q, as, runAsOwner, close, users, addUsers, addElection, migrate };
 }
