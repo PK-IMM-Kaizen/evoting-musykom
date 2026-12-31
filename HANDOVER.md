@@ -26,15 +26,31 @@ Isi salinan tabel ini di pengelola kata sandi organisasi.
 
 ### MFA dan Owner kedua di Supabase
 
-Dilakukan oleh pemilik akun masing-masing:
+Dilakukan oleh pemilik akun masing-masing. Di paket gratis, akun Owner yang hilang mungkin tidak bisa dipulihkan lewat dukungan Supabase, karena tidak ada catatan pembayaran sebagai bukti kepemilikan.
 
-1. Owner pertama mengaktifkan MFA di pengaturan akun Supabase dengan aplikasi autentikator. Sesi lain akan keluar.
-2. Simpan 10 kode pemulihan di pengelola kata sandi organisasi. Kode hanya ditampilkan sekali.
-3. Owner pertama membuka **Organization → Team → Invite members** dan mengundang pengurus kedua sebagai **Owner**.
-4. Owner kedua menerima undangan dengan akun sendiri, lalu mengaktifkan MFA dengan cara yang sama.
-5. Periksa di halaman **Team**: dua Owner, dan kolom MFA aktif untuk keduanya.
+**A. MFA Owner pertama**
+- [ ] Buka **Account → Security → Multi-factor authentication**, lalu tambahkan aplikasi autentikator. Sesi di perangkat lain akan keluar.
+- [ ] Daftarkan autentikator kedua di perangkat lain.
+- [ ] Keluar, lalu masuk lagi memakai kode MFA.
 
-Paket gratis tidak bisa mewajibkan MFA untuk seluruh organisasi, jadi periksa kolom itu setiap serah terima. Owner bisa membuka dan menghapus semua project di organisasi yang sama. Kuota dua project gratis dihitung per Owner atau Administrator.
+**B. Kode pemulihan**
+- [ ] Simpan 10 kode di pengelola kata sandi organisasi sebelum menutup dialog. Kode hanya tampil sekali, dan setiap kode hanya berlaku sekali.
+- [ ] Jangan menyimpannya di chat, email, tangkapan layar, repository, atau perangkat yang sama dengan autentikator.
+- [ ] Bila kode terpakai atau bocor, tekan **Regenerate**. Kode lama langsung tidak berlaku.
+
+**C. Owner kedua**
+- [ ] Pastikan orangnya disetujui organisasi, dan emailnya dikonfirmasi langsung kepada orang itu.
+- [ ] Orang itu mengaktifkan MFA di akunnya sendiri **sebelum** diundang. Paket gratis tidak bisa mewajibkannya.
+- [ ] Periksa kuotanya: setiap Owner atau Administrator dibatasi dua project gratis aktif dari semua organisasi yang mereka kelola. Jangan memakai akun pemilik project staging.
+- [ ] Undang lewat **Organization → Team → Invite members** dengan role **Owner**. Undangan berlaku 24 jam.
+
+**D. Memeriksa akses Owner kedua**
+- [ ] Halaman **Team** menampilkan dua Owner, dan kolom MFA aktif untuk keduanya. Tidak ada anggota atau undangan yang tidak dikenal.
+- [ ] Owner kedua masuk dengan akunnya sendiri dan melihat **semua** project di organisasi.
+- [ ] Owner kedua bisa membuka pengaturan setiap project tanpa mengubah apa pun.
+- [ ] Organisasi menerima bahwa Owner kedua juga bisa mengubah atau menghapus project lain di organisasi itu. Akses per project tidak tersedia di paket gratis.
+
+Ulangi bagian D setiap serah terima.
 
 ### Penyimpanan backup
 

@@ -16,10 +16,16 @@ Paket gratis membatasi setiap Owner atau Administrator pada dua project aktif, d
 
 ## 2. Menyiapkan
 
-1. Buat project baru dengan region dan versi Postgres yang sama. Beri nama yang jelas, misalnya `evoting-staging`.
+1. Buat organisasi dan project (pilihan A):
+   1. Masuk ke Supabase dengan akun organisasi lain. Akun itu **tidak boleh** menjadi Owner atau Administrator di organisasi utama, karena kuotanya ikut terpakai. Aktifkan MFA.
+   2. Buat organisasi baru dengan paket **Free**, misalnya `PK-IMM-Kaizen-Staging`.
+   3. Buat project `evoting-staging` di region **Northeast Asia (Seoul)**, `ap-northeast-2`.
+   4. Buat kata sandi database baru dan simpan di pengelola kata sandi. Jangan memakai ulang kata sandi project utama.
+   5. Setelah project aktif, periksa bahwa versi Postgres-nya sama dengan project utama.
+   6. Bila orang lain perlu melihatnya, undang sebagai **Developer**. Role itu tidak memakai kuota.
 2. Matikan **Allow new users to sign up** di **Authentication → Sign In / Providers**.
 3. Jalankan `supabase/migrations/0001` sampai `0005` berurutan di SQL Editor. Jangan mengimpor backup data asli.
-4. Clone repository ke folder lain, misalnya `C:\evoting-staging`, lalu isi `.env.local` dengan URL dan key **staging** serta pepper baru yang berbeda.
+4. Clone repository ke folder lain, misalnya `C:\evoting-staging`, lalu isi `.env.local` dengan URL dan key **staging** serta pepper baru yang berbeda. Isi langsung di file itu, dan jangan mengirim key lewat chat atau menyalin `.env.local` dari server utama.
 5. `npm ci`, `npm run build`, lalu buat akun fiktif: `node scripts/create-superadmin.mjs <email> - "<Nama>"`.
 6. Matikan server utama, nyalakan server dari folder staging, lalu jalankan `npm run check:server`. Pastikan **Project Supabase** yang tampil adalah staging.
 
