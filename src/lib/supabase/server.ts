@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import type { Database } from '@/types/database';
 import { getPublicEnv } from '@/lib/env';
+import { sessionCookieOptions } from '@/lib/supabase/cookies';
 
 export async function createClient() {
   const env = getPublicEnv();
@@ -25,7 +26,7 @@ export async function createClient() {
         setAll(cookiesToSet) {
           try {
             cookiesToSet.forEach(({ name, value, options }) => {
-              cookieStore.set(name, value, options);
+              cookieStore.set(name, value, sessionCookieOptions(options));
             });
           } catch {
             // Dipanggil dari Server Component (read-only cookie store); diabaikan karena middleware menyegarkan sesi.

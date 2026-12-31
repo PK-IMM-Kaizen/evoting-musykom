@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isSupabaseConfigured, getPublicEnv } from '@/lib/env';
+import { sessionCookieOptions } from '@/lib/supabase/cookies';
 
 const PROTECTED_PREFIXES = ['/dashboard', '/admin'];
 
@@ -36,7 +37,7 @@ export async function proxy(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           updatedResponse = NextResponse.next({ request });
           cookiesToSet.forEach(({ name, value, options }) =>
-            updatedResponse.cookies.set(name, value, options)
+            updatedResponse.cookies.set(name, value, sessionCookieOptions(options))
           );
         },
       },
