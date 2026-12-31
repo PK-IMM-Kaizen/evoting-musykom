@@ -12,15 +12,17 @@ Perangkat bilik / panitia ──HTTPS 443──> Caddy ──127.0.0.1:3210─�
 
 ## 1. Persiapan server
 
-1. Gunakan komputer khusus milik organisasi: Windows terbaru, disk terenkripsi (BitLocker), kunci layar, dan satu akun pengguna yang dipegang maintainer.
-2. Pasang Node.js 24 dan [Caddy](https://caddyserver.com/download). Cocokkan checksum unduhan Caddy dengan halaman rilisnya.
-3. Matikan mode tidur dan jadwal restart Windows Update selama pemilihan. Siapkan UPS atau baterai, serta internet cadangan.
+1. Gunakan komputer atau laptop milik organisasi: Windows terbaru, disk terenkripsi (BitLocker), kunci layar, dan satu akun pengguna yang dipegang maintainer. Laptop pribadi hanya untuk sementara ([HANDOVER.md](HANDOVER.md)).
+2. Pasang Node.js 24 dan [Caddy](https://caddyserver.com/download). Cocokkan checksum unduhan Caddy dengan halaman rilisnya, lalu simpan sebagai `deploy\caddy.exe`.
+3. Untuk laptop: sambungkan pengisi daya, dan atur supaya tetap menyala saat layar ditutup. Matikan mode tidur dan jadwal restart Windows Update selama pemilihan. Siapkan UPS atau baterai, serta internet cadangan.
 4. Pastikan jam komputer tersinkron. Sertifikat HTTPS gagal bila jam meleset.
 5. Beri alamat IP tetap lewat DHCP reservation di router.
 
 ## 2. Nama alamat
 
 Contoh di panduan ini memakai `evoting.internal`. Tambahkan nama itu di DNS lokal router dan arahkan ke IP server. Bila router tidak mendukungnya, isi file `hosts` di setiap perangkat bilik. HP umumnya tidak bisa memakai cara `hosts`.
+
+Bila DNS router tidak tersedia, alamat IP tetap server juga bisa dipakai sebagai `EVOTING_HOST` dengan opsi sertifikat A. `localhost` hanya berlaku di server sendiri.
 
 Alamat ini masuk ke QR, jadi tentukan sebelum mencetak.
 
@@ -31,7 +33,8 @@ Alamat ini masuk ke QR, jadi tentukan sebelum mencetak.
 | Cocok untuk | perangkat bilik milik organisasi | HP pribadi pemilih |
 | Pemasangan | root CA dipasang di setiap perangkat | tidak ada pemasangan di perangkat |
 | Kebutuhan | konfigurasi bawaan repository | domain dan validasi DNS; server tetap tidak dibuka ke internet |
-| Status | sudah diuji di satu komputer | belum diuji |
+| Bila server diganti | root CA baru dipasang ulang di setiap perangkat | pindahkan file sertifikat, perangkat tidak berubah |
+| Status | sudah diuji di satu komputer | pemuatan file sertifikat sudah diuji; domain publik dan HP belum |
 
 **Jangan meminta pemilih memasang root CA di HP pribadi atau mengabaikan peringatan sertifikat.** Untuk HP pribadi, gunakan opsi B.
 
@@ -44,6 +47,18 @@ Opsi A, setelah Caddy pertama kali dijalankan:
    Import-Certificate -FilePath .\root.crt -CertStoreLocation Cert:\LocalMachine\Root
    ```
 4. Setelah pemilihan selesai, hapus CA itu dari perangkat yang dipinjam.
+
+Opsi B:
+
+1. Siapkan subdomain milik organisasi, misalnya `evoting.<domain>`, yang mengarah ke IP LAN server. Sebagian router menolak nama publik yang mengarah ke IP lokal. Bila begitu, isi nama itu di DNS router.
+2. Terbitkan sertifikat dengan klien ACME lewat validasi **DNS-01**. Cara ini tidak membutuhkan server terbuka ke internet.
+3. Isi `deploy/.env.caddy`, dengan path tanpa spasi:
+   ```text
+   EVOTING_HOST=evoting.<domain>
+   EVOTING_TLS="C:/evoting-tls/fullchain.pem C:/evoting-tls/privkey.pem"
+   ```
+4. Batasi izin baca `privkey.pem` untuk akun server. Jangan menyalinnya ke perangkat lain atau ke Git.
+5. Perbarui sertifikat sebelum habis, lalu jalankan `npm run server restart`. `npm run check:server` menampilkan sisa harinya.
 
 ## 4. Konfigurasi
 
@@ -77,9 +92,15 @@ PowerShell sebagai Administrator, dengan profil jaringan **Private**:
 New-NetFirewallRule -DisplayName "E-Voting HTTPS" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80,443 -RemoteAddress LocalSubnet -Profile Private
 ```
 
+Aturan ini hanya menambah izin, jadi tidak memutus koneksi komputer. Untuk membatalkannya: `Remove-NetFirewallRule -DisplayName "E-Voting HTTPS"`.
+
+- Profil Wi-Fi diubah di **Settings → Network & internet**. Ubah ke Private hanya untuk Wi-Fi organisasi, karena izin lain untuk jaringan Private ikut berlaku.
 - Port 80 hanya mengalihkan ke HTTPS.
 - Ganti `LocalSubnet` dengan daftar IP bila perangkat biliknya tetap.
-- Hapus izin lama untuk port 3000 dan aturan umum Node.js bila ada.
+- Periksa aturan umum Node.js yang mengizinkan semua alamat. Aplikasi ini tidak membutuhkannya. Nonaktifkan bila tidak dipakai proyek lain di komputer yang sama:
+  ```powershell
+  Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True | Where-Object DisplayName -match 'node'
+  ```
 - Gunakan Wi-Fi khusus pemilihan (WPA2/WPA3) dengan kata sandi yang tidak dibagikan ke umum. Matikan UPnP dan port forwarding di router.
 
 ## 6. Supabase
@@ -117,22 +138,39 @@ npm ci
 npm run build
 ```
 
-Menyalakan, di dua jendela PowerShell terpisah:
+| Perintah | Kegunaan |
+|---|---|
+| `npm run server start` | menyalakan aplikasi (`127.0.0.1:3210`) dan Caddy (443) di latar belakang |
+| `npm run server status` | memeriksa kedua proses |
+| `npm run server restart` | setelah mengubah `.env.local`, `deploy/.env.caddy`, atau sertifikat |
+| `npm run server stop` | mematikan keduanya |
+| `npm run check:server` | memeriksa environment, Supabase, migrasi, port, alamat, dan sertifikat |
+
+Terminal boleh ditutup setelah server menyala. Bila gagal, baca `deploy\.run\*.err.log`.
+
+### Menyala lagi setelah reboot
+
+Sekali saja, PowerShell sebagai Administrator di folder aplikasi:
 
 ```powershell
-npm start            # aplikasi di 127.0.0.1:3210
-npm run start:https  # Caddy di port 443
+$arg = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PWD\deploy\evoting.ps1`" start"
+Register-ScheduledTask -TaskName "E-Voting" `
+  -Action (New-ScheduledTaskAction -Execute powershell.exe -Argument $arg) `
+  -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME) `
+  -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries)
 ```
 
-Pemeriksaan sebelum bilik dibuka:
+Server menyala setelah pengguna itu masuk ke Windows, bukan di layar login. Uji dengan reboot sebelum gladi. Untuk membatalkannya: `Unregister-ScheduledTask -TaskName "E-Voting"`.
+
+Pemeriksaan sebelum bilik dibuka. Jalankan `npm run check:server` di server, lalu:
 
 1. Dari perangkat bilik, `https://evoting.internal` terbuka tanpa peringatan sertifikat.
 2. `http://<IP server>:3210` **tidak** bisa dibuka dari perangkat bilik.
 3. `/login` ditolak (403) dari perangkat bilik dan terbuka dari komputer panitia.
 4. Beranda menampilkan data, bukan pesan error. `/api/health` tidak menguji koneksi database.
-5. Satu suara berhasil di pemilihan **uji coba** yang terpisah.
+5. Gladi di project staging sudah lulus ([STAGING.md](STAGING.md)).
 
-Mematikan: ubah status pemilihan ke **Selesai**, tekan `Ctrl+C` di jendela Caddy, lalu di jendela aplikasi. Suara tersimpan di Supabase, jadi mematikan server tidak menghapusnya.
+Mematikan: ubah status pemilihan ke **Selesai**, lalu jalankan `npm run server stop`. Suara tersimpan di Supabase, jadi mematikan server tidak menghapusnya.
 
 Jangan menjalankan `npm run dev` atau `dev:lan` untuk pemilihan. Jangan mengaktifkan access log Caddy.
 
@@ -180,7 +218,7 @@ Akun Auth (email dan kata sandi) tidak ada di backup. Catat email akun panel sec
   3. Buat ulang akun panel lain dengan ID lamanya, atau hapus baris `profiles` yang tidak dipakai dan tidak dirujuk data lain.
   4. Pasang kembali relasinya: `alter table public.profiles add constraint profiles_id_fkey foreign key (id) references auth.users(id) on delete cascade;`
 
-Bila komputer server rusak: siapkan komputer cadangan dengan commit yang sama, `.env.local` yang sama, serta nama dan IP yang sama. Dengan opsi A, CA baru harus dipasang lagi di perangkat bilik. Coba prosedur ini sebelum hari pemilihan.
+Bila komputer server rusak, ikuti [HANDOVER.md §5](HANDOVER.md#5-laptop-server-rusak-atau-hilang).
 
 ## 10. Troubleshooting
 
@@ -214,7 +252,7 @@ Server berhenti menunggu Supabase setelah 10 detik.
 
 ## 12. Gladi dan daftar periksa
 
-Gunakan pemilihan terpisah dengan kandidat dan token fiktif, dari perangkat bilik yang sebenarnya.
+Lakukan di project **staging** ([STAGING.md](STAGING.md)) dengan kandidat dan token fiktif, dari perangkat bilik yang sebenarnya. Jangan di project yang berisi data asli: suara dan audit log di sana tidak bisa dihapus.
 
 - [ ] Login administrator dan panitia berhasil. Akun tanpa role panel ditolak.
 - [ ] Pemilihan, kandidat dengan foto, dan token dibuat. Token dibagikan.
@@ -222,7 +260,7 @@ Gunakan pemilihan terpisah dengan kandidat dan token fiktif, dari perangkat bili
 - [ ] Beberapa bilik mengirim bersamaan. Jumlah suara sama dengan jumlah token terpakai.
 - [ ] Hasil tidak terbuka sebelum waktunya sesuai pengaturan.
 - [ ] Internet server dicabut saat pemilih mengirim suara, lalu dipasang lagi ([§11](#11-internet-atau-supabase-terputus)).
-- [ ] Server dimatikan dan dinyalakan lagi. Pemungutan suara bisa dilanjutkan.
+- [ ] Laptop server di-reboot, dan server menyala lagi setelah masuk ke Windows. Pemungutan suara bisa dilanjutkan.
 - [ ] Pemeriksaan [§8](#8-menyalakan-dan-mematikan) lulus dari perangkat bilik.
 - [ ] Pemilihan ditutup, hasil cocok dengan pilihan yang dicatat saat gladi, dan audit log berisi tindakan panitia.
 - [ ] Backup dibuat dan `verify-backup.mjs` menghasilkan `LULUS`.

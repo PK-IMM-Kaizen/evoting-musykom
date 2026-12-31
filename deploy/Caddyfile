@@ -10,7 +10,8 @@
 }
 
 {$EVOTING_HOST} {
-	tls internal
+	# Bawaan: CA internal. Untuk sertifikat publik, isi EVOTING_TLS="<fullchain.pem> <privkey.pem>".
+	tls {$EVOTING_TLS:internal}
 	header Strict-Transport-Security "max-age=86400"
 
 	request_body {

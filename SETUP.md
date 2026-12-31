@@ -29,7 +29,7 @@ Dokumen ini menjelaskan cara menjalankan fondasi aplikasi E-Voting baru secara l
    ```
    Buka [http://localhost:3000](http://localhost:3000) di browser.
 
-4. **Menjalankan untuk bilik suara di LAN:** ikuti [DEPLOYMENT_LAN.md](./DEPLOYMENT_LAN.md). Pemilihan sungguhan wajib lewat HTTPS.
+4. **Menjalankan untuk bilik suara di LAN:** ikuti [DEPLOYMENT_LAN.md](./DEPLOYMENT_LAN.md). Pemilihan sungguhan wajib lewat HTTPS. Pengujian di Supabase sungguhan: [STAGING.md](./STAGING.md). Pindah laptop atau ganti kepengurusan: [HANDOVER.md](./HANDOVER.md).
 
    `npm run dev:lan` membuka mode pengembangan ke jaringan lewat HTTP. Gunakan hanya dengan data fiktif.
 
