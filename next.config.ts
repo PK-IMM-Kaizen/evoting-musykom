@@ -2,17 +2,16 @@ import type { NextConfig } from 'next';
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_SERVER } from 'next/constants';
 import { getVoteTokenPepper } from './src/lib/security/tokens';
 
-// Asal Supabase dipakai untuk foto kandidat. Nilai NEXT_PUBLIC_ sudah tersedia saat build.
+// Nilai NEXT_PUBLIC_ ditanam saat build: ganti project Supabase berarti build ulang.
 const supabaseOrigin = URL.canParse(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
   ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin
   : '';
 
-// Tanpa upgrade-insecure-requests: mode LAN berjalan lewat HTTP.
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${supabaseOrigin}`.trim(),
+  "img-src 'self' data: blob:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -24,7 +23,7 @@ const nextConfig: NextConfig = {
   // next dev mencetak argumen Server Action ke terminal: token pemilih dan pilihannya.
   logging: { serverFunctions: false },
   experimental: {
-    // Batas badan permintaan Vercel. Batas foto (4 MB) ada di src/lib/security/photoLimits.ts.
+    // Batas foto (4 MB) ada di src/lib/security/photoLimits.ts.
     serverActions: { bodySizeLimit: '4.5mb' },
   },
   images: {
@@ -35,6 +34,15 @@ const nextConfig: NextConfig = {
         pathname: '/storage/v1/object/public/**',
       },
     ],
+  },
+  async rewrites() {
+    if (!supabaseOrigin) return [];
+    return [
+      {
+        source: '/foto/:path*',
+        destination: `${supabaseOrigin}/storage/v1/object/public/candidate-photos/:path*`,
+      },
+    ];
   },
   async headers() {
     return [
@@ -56,7 +64,7 @@ const nextConfig: NextConfig = {
 };
 
 export default function config(phase: string): NextConfig {
-  // Cek saat server start (dev, dev:lan, start, start:lan), bukan saat build:
+  // Cek saat server start (dev, dev:lan, start), bukan saat build:
   // server tanpa pepper valid tidak boleh menerbitkan atau memverifikasi token.
   if (phase === PHASE_DEVELOPMENT_SERVER || phase === PHASE_PRODUCTION_SERVER) {
     getVoteTokenPepper();

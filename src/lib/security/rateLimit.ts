@@ -31,11 +31,11 @@ export function pseudonym(value: string): string {
 }
 
 /**
- * IP hanya dipercaya di Vercel, yang menimpa x-real-ip. Di mode LAN header ini bisa dikirim
- * siapa saja, jadi tidak dipakai (null).
+ * IP hanya dipercaya bila TRUST_PROXY_IP=1, yaitu saat aplikasi hanya bisa dicapai lewat proxy yang
+ * menimpa x-real-ip (deploy/Caddyfile). Tanpa itu header bisa dipalsukan, jadi tidak dipakai (null).
  */
 export async function trustedClientIp(): Promise<string | null> {
-  if (process.env.VERCEL !== '1') return null;
+  if (process.env.TRUST_PROXY_IP !== '1') return null;
   return (await headers()).get('x-real-ip');
 }
 

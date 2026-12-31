@@ -1,0 +1,33 @@
+# HTTPS untuk aplikasi di LAN. Panduan: DEPLOYMENT_LAN.md
+# Nilai {$...} dibaca dari deploy/.env.caddy (tidak masuk Git), misalnya:
+#   EVOTING_HOST=evoting.internal
+#   PANEL_IPS=192.168.10.10 192.168.10.11
+{
+	# Sertifikat root dipasang manual hanya di perangkat yang membutuhkan.
+	skip_install_trust
+	admin off
+	default_sni {$EVOTING_HOST}
+}
+
+{$EVOTING_HOST} {
+	tls internal
+	header Strict-Transport-Security "max-age=86400"
+
+	request_body {
+		max_size 5MB
+	}
+
+	# Lapisan tambahan saja. Pemeriksaan role tetap dilakukan aplikasi di setiap operasi.
+	@panel_dari_luar {
+		path /login* /dashboard* /admin*
+		not remote_ip {$PANEL_IPS}
+	}
+	respond @panel_dari_luar "Panel hanya dapat dibuka dari komputer panitia." 403
+
+	# Jangan mengaktifkan access log: waktu dan IP pengiriman suara mengurangi kerahasiaan.
+	# Port khusus, bukan 3000: port 3000 sering dipakai aplikasi lain di komputer yang sama.
+	reverse_proxy 127.0.0.1:3210 {
+		# Menimpa nilai kiriman klien, sehingga aman dipakai saat TRUST_PROXY_IP=1.
+		header_up X-Real-IP {remote_host}
+	}
+}

@@ -9,6 +9,7 @@ import { AddCandidateForm } from './AddCandidateForm';
 import { TokenManager } from './TokenManager';
 import { CopyVoteLink } from './CopyVoteLink';
 import { DeleteElectionButton } from './DeleteElectionButton';
+import { candidatePhotoUrl } from '@/lib/photoUrl';
 import { RevokeTokenButton } from './RevokeTokenButton';
 
 export const dynamic = 'force-dynamic';
@@ -179,10 +180,7 @@ export default async function ManageElectionPage({
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {posCands.map((c) => {
-                  const photoUrl = c.photo_path
-                    ? supabase.storage.from('candidate-photos').getPublicUrl(c.photo_path).data
-                        .publicUrl
-                    : null;
+                  const photoUrl = c.photo_path ? candidatePhotoUrl(c.photo_path) : null;
                   return (
                     <div
                       key={c.id}

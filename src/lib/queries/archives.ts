@@ -1,3 +1,4 @@
+import { candidatePhotoUrl } from '@/lib/photoUrl';
 import { createClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/env';
 import type { ElectionStatus, ResultVisibility } from '@/types/database';
@@ -162,8 +163,7 @@ export async function getPublicHistoricalElections(): Promise<{
     if (!eId) continue;
     const list = photoMap.get(eId) ?? [];
     if (list.length < 4) {
-      const { data: pub } = supabase.storage.from('candidate-photos').getPublicUrl(c.photo_path);
-      list.push(pub.publicUrl);
+      list.push(candidatePhotoUrl(c.photo_path));
       photoMap.set(eId, list);
     }
   }
@@ -309,9 +309,7 @@ export async function getPublicElectionDetailBySlug(
         id: c.id,
         candidateNumber: c.candidate_number,
         name: c.name,
-        photoUrl: c.photo_path
-          ? supabase.storage.from('candidate-photos').getPublicUrl(c.photo_path).data.publicUrl
-          : null,
+        photoUrl: c.photo_path ? candidatePhotoUrl(c.photo_path) : null,
         vision: c.vision,
         mission: c.mission,
       })),

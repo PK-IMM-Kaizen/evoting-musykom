@@ -32,7 +32,7 @@ describe('Server Action', { skip }, () => {
     request.cookies.clear();
     request.cookieOptions.clear();
     request.headers = new Headers();
-    delete process.env.VERCEL;
+    delete process.env.TRUST_PROXY_IP;
     api.failOn = null;
     errors.length = 0;
     await db.q('delete from private.rate_limit_counters');
@@ -97,15 +97,15 @@ describe('Server Action', { skip }, () => {
         );
     });
 
-    test('di Vercel: penyerang dari IP lain tidak mengunci pemilik akun; header palsu di LAN diabaikan', async () => {
-      process.env.VERCEL = '1';
+    test('di belakang proxy: penyerang dari IP lain tidak mengunci pemilik akun; tanpa proxy, header IP diabaikan', async () => {
+      process.env.TRUST_PROXY_IP = '1';
       request.headers = new Headers({ 'x-real-ip': '203.0.113.9' });
       for (let i = 0; i < 12; i++) await signIn('election_admin@contoh.test', 'salah-sandi');
       assert.match((await signIn('election_admin@contoh.test')).error, /Terlalu banyak/);
       request.headers = new Headers({ 'x-real-ip': '203.0.113.10' });
       await as('election_admin');
 
-      delete process.env.VERCEL;
+      delete process.env.TRUST_PROXY_IP;
       const results = [];
       for (let i = 0; i < 12; i++) {
         request.headers = new Headers({
