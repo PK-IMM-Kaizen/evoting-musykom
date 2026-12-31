@@ -266,6 +266,14 @@ export interface Database {
         };
         Returns: Json;
       };
+      rate_limit_hit: {
+        Args: { p_key: string; p_window_seconds: number };
+        Returns: number;
+      };
+      rate_limit_reset: {
+        Args: { p_key: string };
+        Returns: undefined;
+      };
       get_election_results: {
         Args: {
           p_election_id: string;
