@@ -22,7 +22,7 @@ Perangkat bilik / panitia ──HTTPS 443──> Caddy ──127.0.0.1:3210─�
 
 Contoh di panduan ini memakai `evoting.internal`. Tambahkan nama itu di DNS lokal router dan arahkan ke IP server. Bila router tidak mendukungnya, isi file `hosts` di setiap perangkat bilik. HP umumnya tidak bisa memakai cara `hosts`.
 
-Bila DNS router tidak tersedia, alamat IP tetap server juga bisa dipakai sebagai `EVOTING_HOST` dengan opsi sertifikat A. `localhost` hanya berlaku di server sendiri.
+Bila DNS router tidak tersedia, alamat IP tetap server juga bisa dipakai sebagai `EVOTING_HOST` dengan opsi sertifikat A. `localhost` hanya berlaku di server sendiri. Tautan dan QR memakai alamat yang sedang dibuka, jadi buka panel lewat alamat LAN saat menyalinnya, bukan lewat `localhost`.
 
 Alamat ini masuk ke QR, jadi tentukan sebelum mencetak.
 
@@ -86,15 +86,16 @@ Batasi izin baca `.env.local` untuk akun yang menjalankan aplikasi. `DATABASE_UR
 
 ## 5. Firewall dan Wi-Fi
 
-PowerShell sebagai Administrator, dengan profil jaringan **Private**:
+PowerShell sebagai Administrator:
 
 ```powershell
-New-NetFirewallRule -DisplayName "E-Voting HTTPS" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80,443 -RemoteAddress LocalSubnet -Profile Private
+New-NetFirewallRule -DisplayName "E-Voting HTTPS" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80,443 -RemoteAddress LocalSubnet -Profile Any
 ```
 
 Aturan ini hanya menambah izin, jadi tidak memutus koneksi komputer. Untuk membatalkannya: `Remove-NetFirewallRule -DisplayName "E-Voting HTTPS"`.
 
-- Profil Wi-Fi diubah di **Settings → Network & internet**. Ubah ke Private hanya untuk Wi-Fi organisasi, karena izin lain untuk jaringan Private ikut berlaku.
+- Biarkan profil Wi-Fi tetap **Public**. Profil Private ikut mengaktifkan izin lain, misalnya penemuan jaringan, yang tidak dibutuhkan aplikasi.
+- `LocalSubnet` berarti jaringan apa pun yang sedang dipakai. Sebelum membawa laptop ke jaringan lain, jalankan `npm run server stop` dan `Disable-NetFirewallRule -DisplayName "E-Voting HTTPS"`. Aktifkan lagi dengan `Enable-NetFirewallRule`.
 - Port 80 hanya mengalihkan ke HTTPS.
 - Ganti `LocalSubnet` dengan daftar IP bila perangkat biliknya tetap.
 - Periksa aturan umum Node.js yang mengizinkan semua alamat. Aplikasi ini tidak membutuhkannya. Nonaktifkan bila tidak dipakai proyek lain di komputer yang sama:
@@ -105,7 +106,7 @@ Aturan ini hanya menambah izin, jadi tidak memutus koneksi komputer. Untuk memba
 
 ## 6. Supabase
 
-- Matikan pendaftaran mandiri di **Authentication**. Aktifkan MFA untuk semua akun pemilik project di dashboard Supabase.
+- Matikan pendaftaran mandiri di **Authentication**. MFA dan Owner kedua: [HANDOVER.md §2](HANDOVER.md#2-daftar-akses).
 - Koneksi aplikasi memakai API HTTPS. Untuk koneksi Postgres langsung (backup), gunakan `sslmode=verify-full` dengan sertifikat CA dari **Database Settings → SSL Configuration**.
 - Project gratis dihentikan sementara setelah sekitar satu minggu tanpa aktivitas. Buka project paling lambat seminggu sebelum pemilihan dan periksa lagi pada H-1, atau gunakan paket berbayar selama masa pemilihan.
 

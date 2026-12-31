@@ -24,6 +24,26 @@ Isi salinan tabel ini di pengelola kata sandi organisasi.
 | Akun Windows server, router, dan Wi-Fi | operasional | 2 pemegang |
 | Domain dan DNS (hanya sertifikat opsi B) | HTTPS | 2 pemegang |
 
+### MFA dan Owner kedua di Supabase
+
+Dilakukan oleh pemilik akun masing-masing:
+
+1. Owner pertama mengaktifkan MFA di pengaturan akun Supabase dengan aplikasi autentikator. Sesi lain akan keluar.
+2. Simpan 10 kode pemulihan di pengelola kata sandi organisasi. Kode hanya ditampilkan sekali.
+3. Owner pertama membuka **Organization → Team → Invite members** dan mengundang pengurus kedua sebagai **Owner**.
+4. Owner kedua menerima undangan dengan akun sendiri, lalu mengaktifkan MFA dengan cara yang sama.
+5. Periksa di halaman **Team**: dua Owner, dan kolom MFA aktif untuk keduanya.
+
+Paket gratis tidak bisa mewajibkan MFA untuk seluruh organisasi, jadi periksa kolom itu setiap serah terima. Owner bisa membuka dan menghapus semua project di organisasi yang sama. Kuota dua project gratis dihitung per Owner atau Administrator.
+
+### Penyimpanan backup
+
+- Simpan di Drive bersama atau akun penyimpanan **milik organisasi**, bukan Drive pribadi. Batasi akses untuk dua pemegang, tanpa tautan publik.
+- Unggah hanya file `.tar.gpg` hasil `encrypt-backup.mjs`. Kata sandinya disimpan terpisah di pengelola kata sandi.
+- Simpan salinan kedua yang juga terenkripsi di media lain milik organisasi, misalnya flashdisk yang dikunci.
+- Backup dibuat pada waktu yang tertulis di [DEPLOYMENT_LAN.md §9](DEPLOYMENT_LAN.md#9-backup-dan-pemulihan), dan sebelum setiap serah terima.
+- Saat memindahkan backup, buka dan uji salinan di tempat baru sebelum menghapus yang lama. Lama penyimpanan ditetapkan organisasi.
+
 ## 3. Memasang di laptop baru
 
 1. Siapkan laptop organisasi dan jaringannya: [DEPLOYMENT_LAN.md §1–2](DEPLOYMENT_LAN.md#1-persiapan-server).
