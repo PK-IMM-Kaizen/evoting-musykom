@@ -146,6 +146,7 @@ pg_dump "host=<host pooler> port=5432 user=postgres.<ref> dbname=postgres sslmod
 Remove-Item Env:PGPASSWORD
 ```
 
+- Bila pooler menjawab `tenant/user ... not found`, gunakan koneksi langsung: `host=db.<ref>.supabase.co user=postgres`. Koneksi ini membutuhkan IPv6.
 - Versi `pg_dump` tidak boleh lebih lama dari versi Postgres di Supabase.
 - Cadangan ini tidak memuat akun Auth dan file foto. Simpan salinan foto secara terpisah.
 - File backup memuat isi kotak suara. Simpan terenkripsi dan jangan di Git. Simpan pepper di tempat **terpisah**.
@@ -157,7 +158,7 @@ Remove-Item Env:PGPASSWORD
   node scripts/verify-backup.mjs evoting.dump
   ```
 
-  Skrip memulihkan backup ke database sementara, mencetak ukuran, SHA-256, dan jumlah data, mencoba migrasi 0005 di salinan itu, lalu menghapus database sementaranya. Lanjutkan migrasi hanya bila hasilnya `LULUS`. Cocokkan jumlahnya dengan hasil `before_0005.sql` dari Supabase.
+  Skrip memulihkan backup ke database sementara, mencetak ukuran, SHA-256, jumlah data, dan sidik jari isi tabel, mencoba migrasi 0005 di salinan itu, lalu menghapus database sementaranya. Lanjutkan migrasi hanya bila hasilnya `LULUS`. Cocokkan jumlahnya dengan hasil `before_0005.sql`, dan sidik jarinya dengan hasil `fingerprint.sql` dari Supabase (jalankan `set timezone = 'UTC';` lebih dulu).
 - Bila memulihkan ke project baru, error `profiles_id_fkey` wajar selama akun Auth belum ada di tujuan. Suara, token, dan hasil tetap pulih.
 - Jangan memulihkan backup saat pemilihan berjalan: suara setelah backup hilang, dan token terpakai bisa dipakai lagi.
 
