@@ -1,11 +1,20 @@
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireRole } from '@/lib/auth/guards';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { writeAuditLog } from '@/lib/security/audit';
+import { logServerError, publicDbError } from '@/lib/security/errors';
+import { PhotoError, processCandidatePhoto } from '@/lib/security/photo';
+import { MAX_PHOTO_BYTES } from '@/lib/security/photoLimits';
+import { panelLimitReached } from '@/lib/security/rateLimit';
 import { generateReadableToken, hashVoterToken } from '@/lib/security/tokens';
+
+const LIMIT_ERROR = 'Terlalu banyak operasi dalam waktu singkat. Coba lagi dalam 10 menit.';
+const uuidSchema = z.uuid();
 
 function toSlug(input: string): string {
   return input
@@ -16,25 +25,63 @@ function toSlug(input: string): string {
     .replace(/-+/g, '-');
 }
 
-function parseWibDateTime(raw: FormDataEntryValue | null): string | null {
+/** null = kosong, undefined = terisi tetapi tidak valid. */
+function parseWibDateTime(raw: FormDataEntryValue | null): string | null | undefined {
   if (!raw || typeof raw !== 'string' || !raw.trim()) return null;
   // Input datetime-local diasumsikan WIB (+07:00) jika belum memiliki offset
   const value = raw.trim();
   const withOffset = value.includes('+') || value.endsWith('Z') ? value : `${value}:00+07:00`;
   const parsed = new Date(withOffset);
-  if (Number.isNaN(parsed.getTime())) return null;
+  if (Number.isNaN(parsed.getTime())) return undefined;
   return parsed.toISOString();
 }
 
+function parseSchedule(
+  formData: FormData
+): { startsAt: string | null; endsAt: string | null } | { error: string } {
+  const startsAt = parseWibDateTime(formData.get('starts_at'));
+  const endsAt = parseWibDateTime(formData.get('ends_at'));
+  if (startsAt === undefined || endsAt === undefined) {
+    return { error: 'Format waktu mulai atau selesai tidak valid.' };
+  }
+  if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
+    return { error: 'Waktu selesai harus lebih akhir daripada waktu mulai.' };
+  }
+  return { startsAt, endsAt };
+}
+
+/** Pemilihan yang boleh diubah: ada, belum dihapus, bukan arsip. Database memeriksa ulang lewat trigger. */
+async function getEditableElection(
+  admin: ReturnType<typeof createAdminClient>,
+  electionId: string
+) {
+  if (!uuidSchema.safeParse(electionId).success) return { error: 'Pemilihan tidak ditemukan.' };
+
+  const { data, error } = await admin
+    .from('elections')
+    .select('id, status, result_visibility, starts_at, ends_at, is_legacy_archive')
+    .eq('id', electionId)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (error || !data) {
+    return { error: publicDbError('baca pemilihan', error, 'Pemilihan tidak ditemukan.') };
+  }
+  if (data.is_legacy_archive || data.status === 'archived') {
+    return { error: 'Pemilihan berstatus arsip bersifat read-only dan tidak dapat diubah.' };
+  }
+  return { election: data };
+}
+
 const createElectionSchema = z.object({
-  title: z.string().trim().min(3, 'Judul pemilihan minimal 3 karakter.'),
-  slug: z.string().trim().optional(),
-  description: z.string().trim().optional(),
+  title: z.string().trim().min(3, 'Judul pemilihan minimal 3 karakter.').max(200),
+  slug: z.string().trim().max(200).optional(),
+  description: z.string().trim().max(5000).optional(),
   status: z.enum(['draft', 'scheduled', 'active']),
   resultVisibility: z.enum(['hidden', 'live', 'after_close']),
-  positionTitle: z.string().trim().min(2, 'Nama jabatan wajib diisi.'),
-  minChoices: z.coerce.number().int().min(1),
-  maxChoices: z.coerce.number().int().min(1),
+  positionTitle: z.string().trim().min(2, 'Nama jabatan wajib diisi.').max(200),
+  minChoices: z.coerce.number().int().min(1).max(200),
+  maxChoices: z.coerce.number().int().min(1).max(200),
 });
 
 export interface ActionResult {
@@ -67,17 +114,14 @@ export async function createElectionAction(
     return { error: 'Maksimal pilihan tidak boleh lebih kecil dari minimal pilihan.' };
   }
 
-  const startsAt = parseWibDateTime(formData.get('starts_at'));
-  const endsAt = parseWibDateTime(formData.get('ends_at'));
+  const schedule = parseSchedule(formData);
+  if ('error' in schedule) return schedule;
 
-  if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
-    return { error: 'Waktu selesai harus lebih akhir daripada waktu mulai.' };
-  }
-
-  const finalSlug =
-    toSlug(parsed.data.slug || parsed.data.title) || `pemilihan-${Date.now()}`;
+  const finalSlug = toSlug(parsed.data.slug || parsed.data.title) || `pemilihan-${Date.now()}`;
 
   const admin = createAdminClient();
+  if (await panelLimitReached(admin, profile.id, 'operasi')) return { error: LIMIT_ERROR };
+
   const { data: election, error: elecErr } = await admin
     .from('elections')
     .insert({
@@ -86,15 +130,15 @@ export async function createElectionAction(
       description: parsed.data.description || null,
       status: parsed.data.status,
       result_visibility: parsed.data.resultVisibility,
-      starts_at: startsAt,
-      ends_at: endsAt,
+      starts_at: schedule.startsAt,
+      ends_at: schedule.endsAt,
       created_by: profile.id,
     })
     .select('id')
     .single();
 
   if (elecErr || !election) {
-    return { error: elecErr?.message || 'Gagal membuat pemilihan baru.' };
+    return { error: publicDbError('buat pemilihan', elecErr, 'Gagal membuat pemilihan baru.') };
   }
 
   const { error: posErr } = await admin.from('positions').insert({
@@ -106,22 +150,26 @@ export async function createElectionAction(
   });
 
   if (posErr) {
-    return { error: posErr.message };
+    return { error: publicDbError('buat jabatan', posErr, 'Gagal membuat jabatan pemilihan.') };
   }
 
-  await admin.from('audit_logs').insert({
-    actor_id: profile.id,
-    actor_role: profile.role,
+  await writeAuditLog(admin, {
+    actor: profile,
     action: 'create_election',
-    entity_type: 'election',
-    entity_id: election.id,
-    metadata: { title: parsed.data.title, status: parsed.data.status },
+    entityType: 'election',
+    entityId: election.id,
+    metadata: parsed.data,
   });
 
   revalidatePath('/');
   revalidatePath('/dashboard');
   redirect(`/admin/elections/${election.id}`);
 }
+
+const updateElectionSchema = z.object({
+  status: z.enum(['draft', 'scheduled', 'active', 'closed', 'archived']),
+  resultVisibility: z.enum(['hidden', 'live', 'after_close']),
+});
 
 export async function updateElectionScheduleAction(
   electionId: string,
@@ -130,57 +178,54 @@ export async function updateElectionScheduleAction(
 ): Promise<ActionResult> {
   const profile = await requireRole(['super_admin', 'election_admin']);
 
-  const status = String(formData.get('status') || 'draft') as
-    | 'draft'
-    | 'scheduled'
-    | 'active'
-    | 'closed'
-    | 'archived';
-  const resultVisibility = String(formData.get('result_visibility') || 'after_close') as
-    | 'hidden'
-    | 'live'
-    | 'after_close';
-  const startsAt = parseWibDateTime(formData.get('starts_at'));
-  const endsAt = parseWibDateTime(formData.get('ends_at'));
+  const parsed = updateElectionSchema.safeParse({
+    status: formData.get('status'),
+    resultVisibility: formData.get('result_visibility'),
+  });
+  if (!parsed.success) return { error: 'Status atau visibilitas hasil tidak valid.' };
+  const { status, resultVisibility } = parsed.data;
 
-  if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
-    return { error: 'Waktu selesai harus lebih akhir daripada waktu mulai.' };
-  }
+  const schedule = parseSchedule(formData);
+  if ('error' in schedule) return schedule;
 
   const admin = createAdminClient();
-  const { data: current } = await admin
-    .from('elections')
-    .select('status, is_legacy_archive')
-    .eq('id', electionId)
-    .single();
-
-  if (!current || current.is_legacy_archive || current.status === 'archived') {
-    return { error: 'Pemilihan berstatus arsip bersifat read-only dan tidak dapat diubah.' };
-  }
+  if (await panelLimitReached(admin, profile.id, 'operasi')) return { error: LIMIT_ERROR };
+  const { election: current, error: notEditable } = await getEditableElection(admin, electionId);
+  if (!current) return { error: notEditable };
 
   const { error } = await admin
     .from('elections')
     .update({
       status,
       result_visibility: resultVisibility,
-      starts_at: startsAt,
-      ends_at: endsAt,
+      starts_at: schedule.startsAt,
+      ends_at: schedule.endsAt,
       archived_at: status === 'archived' ? new Date().toISOString() : null,
       updated_at: new Date().toISOString(),
     })
     .eq('id', electionId);
 
   if (error) {
-    return { error: error.message };
+    return {
+      error: publicDbError('ubah pemilihan', error, 'Gagal menyimpan perubahan pemilihan.'),
+    };
   }
 
-  await admin.from('audit_logs').insert({
-    actor_id: profile.id,
-    actor_role: profile.role,
+  await writeAuditLog(admin, {
+    actor: profile,
     action: 'update_election_schedule',
-    entity_type: 'election',
-    entity_id: electionId,
-    metadata: { status, resultVisibility, startsAt, endsAt },
+    entityType: 'election',
+    entityId: electionId,
+    metadata: {
+      statusFrom: current.status,
+      statusTo: status,
+      visibilityFrom: current.result_visibility,
+      visibilityTo: resultVisibility,
+      startsAtFrom: current.starts_at,
+      startsAtTo: schedule.startsAt,
+      endsAtFrom: current.ends_at,
+      endsAtTo: schedule.endsAt,
+    },
   });
 
   revalidatePath('/');
@@ -190,6 +235,13 @@ export async function updateElectionScheduleAction(
   return { success: 'Jadwal dan status pemilihan berhasil diperbarui.' };
 }
 
+const candidateSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  candidateNumber: z.coerce.number().int().min(1).max(9999),
+  vision: z.string().trim().max(5000),
+  mission: z.string().trim().max(5000),
+});
+
 export async function addCandidateAction(
   electionId: string,
   positionId: string,
@@ -198,60 +250,80 @@ export async function addCandidateAction(
 ): Promise<ActionResult> {
   const profile = await requireRole(['super_admin', 'election_admin']);
 
-  const name = String(formData.get('name') || '').trim();
-  const candidateNumber = Number(formData.get('candidate_number'));
-  const vision = String(formData.get('vision') || '').trim();
-  const mission = String(formData.get('mission') || '').trim();
-  const photoFile = formData.get('photo') as File | null;
-
-  if (!name || !Number.isInteger(candidateNumber) || candidateNumber < 1) {
+  const parsed = candidateSchema.safeParse({
+    name: formData.get('name'),
+    candidateNumber: formData.get('candidate_number'),
+    vision: formData.get('vision') ?? '',
+    mission: formData.get('mission') ?? '',
+  });
+  if (!parsed.success) {
     return { error: 'Nama kandidat dan nomor urut valid wajib diisi.' };
   }
+  const { name, candidateNumber, vision, mission } = parsed.data;
 
   const admin = createAdminClient();
+  if (await panelLimitReached(admin, profile.id, 'operasi')) return { error: LIMIT_ERROR };
+  const { election, error: notEditable } = await getEditableElection(admin, electionId);
+  if (!election) return { error: notEditable };
+
+  const { data: position } = uuidSchema.safeParse(positionId).success
+    ? await admin
+        .from('positions')
+        .select('id')
+        .eq('id', positionId)
+        .eq('election_id', electionId)
+        .maybeSingle()
+    : { data: null };
+  if (!position) return { error: 'Jabatan tidak ditemukan di pemilihan ini.' };
+
+  const photoFile = formData.get('photo');
   let photoPath: string | null = null;
 
-  if (photoFile && photoFile.size > 0) {
-    if (photoFile.size > 5 * 1024 * 1024) {
-      return { error: 'Ukuran foto maksimal 5 MB.' };
-    }
-    const ext = photoFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const safeExt = ['jpg', 'jpeg', 'png', 'webp'].includes(ext) ? ext : 'jpg';
-    const storagePath = `elections/${electionId}/cand-${candidateNumber}-${Date.now()}.${safeExt}`;
-    const arrayBuffer = await photoFile.arrayBuffer();
+  if (photoFile instanceof File && photoFile.size > 0) {
+    if (photoFile.size > MAX_PHOTO_BYTES) return { error: 'Ukuran foto maksimal 4 MB.' };
 
+    let photo: Buffer;
+    try {
+      photo = await processCandidatePhoto(Buffer.from(await photoFile.arrayBuffer()));
+    } catch (error) {
+      if (error instanceof PhotoError) return { error: error.message };
+      throw error;
+    }
+
+    photoPath = `elections/${electionId}/${randomUUID()}.webp`;
     const { error: upErr } = await admin.storage
       .from('candidate-photos')
-      .upload(storagePath, Buffer.from(arrayBuffer), {
-        contentType: photoFile.type || 'image/jpeg',
-        upsert: true,
-      });
+      .upload(photoPath, photo, { contentType: 'image/webp', upsert: false });
 
     if (upErr) {
-      return { error: `Gagal mengunggah foto: ${upErr.message}` };
+      logServerError('unggah foto', upErr);
+      return { error: 'Gagal mengunggah foto. Kandidat belum disimpan, coba lagi.' };
     }
-    photoPath = storagePath;
   }
 
-  const { error: insErr } = await admin.from('candidates').insert({
-    position_id: positionId,
-    candidate_number: candidateNumber,
-    name,
-    photo_path: photoPath,
-    vision: vision || null,
-    mission: mission || null,
-  });
+  const { data: candidate, error: insErr } = await admin
+    .from('candidates')
+    .insert({
+      position_id: positionId,
+      candidate_number: candidateNumber,
+      name,
+      photo_path: photoPath,
+      vision: vision || null,
+      mission: mission || null,
+    })
+    .select('id')
+    .single();
 
-  if (insErr) {
-    return { error: insErr.message };
+  if (insErr || !candidate) {
+    if (photoPath) await admin.storage.from('candidate-photos').remove([photoPath]);
+    return { error: publicDbError('tambah kandidat', insErr, 'Gagal menyimpan kandidat.') };
   }
 
-  await admin.from('audit_logs').insert({
-    actor_id: profile.id,
-    actor_role: profile.role,
+  await writeAuditLog(admin, {
+    actor: profile,
     action: 'add_candidate',
-    entity_type: 'candidate',
-    entity_id: positionId,
+    entityType: 'candidate',
+    entityId: candidate.id,
     metadata: { electionId, candidateNumber, name },
   });
 
@@ -277,6 +349,10 @@ export async function generateTokensAction(
   }
 
   const admin = createAdminClient();
+  if (await panelLimitReached(admin, profile.id, 'buat-token')) return { error: LIMIT_ERROR };
+  const { election, error: notEditable } = await getEditableElection(admin, electionId);
+  if (!election) return { error: notEditable };
+
   const plaintextTokens: string[] = [];
   const rows = [];
 
@@ -292,15 +368,14 @@ export async function generateTokensAction(
 
   const { error } = await admin.from('voter_tokens').insert(rows);
   if (error) {
-    return { error: error.message };
+    return { error: publicDbError('buat token', error, 'Gagal membuat token. Coba lagi.') };
   }
 
-  await admin.from('audit_logs').insert({
-    actor_id: profile.id,
-    actor_role: profile.role,
+  await writeAuditLog(admin, {
+    actor: profile,
     action: 'generate_voter_tokens',
-    entity_type: 'election',
-    entity_id: electionId,
+    entityType: 'election',
+    entityId: electionId,
     metadata: { count },
   });
 
@@ -308,35 +383,50 @@ export async function generateTokensAction(
   return { generatedTokens: plaintextTokens };
 }
 
-export async function revokeTokenAction(electionId: string, tokenId: string) {
+export async function revokeTokenAction(
+  electionId: string,
+  tokenId: string
+): Promise<ActionResult> {
   const profile = await requireRole(['super_admin', 'election_admin']);
   const admin = createAdminClient();
+  if (await panelLimitReached(admin, profile.id, 'operasi')) return { error: LIMIT_ERROR };
+  const { election, error: notEditable } = await getEditableElection(admin, electionId);
+  if (!election) return { error: notEditable };
+  if (!uuidSchema.safeParse(tokenId).success) return { error: 'Token tidak ditemukan.' };
 
-  await admin
+  const { data: revoked, error } = await admin
     .from('voter_tokens')
     .update({ is_revoked: true })
     .eq('id', tokenId)
     .eq('election_id', electionId)
-    .eq('is_used', false);
+    .eq('is_used', false)
+    .eq('is_revoked', false)
+    .select('id');
 
-  await admin.from('audit_logs').insert({
-    actor_id: profile.id,
-    actor_role: profile.role,
+  if (error || !revoked?.length) {
+    return {
+      error: publicDbError('cabut token', error, 'Token sudah terpakai atau sudah dicabut.'),
+    };
+  }
+
+  await writeAuditLog(admin, {
+    actor: profile,
     action: 'revoke_voter_token',
-    entity_type: 'voter_token',
-    entity_id: tokenId,
+    entityType: 'voter_token',
+    entityId: tokenId,
     metadata: { electionId },
   });
 
   revalidatePath(`/admin/elections/${electionId}`);
+  return {};
 }
 
-export async function deleteElectionAction(
-  electionId: string,
-  _prev: ActionResult
-): Promise<ActionResult> {
+export async function deleteElectionAction(electionId: string): Promise<ActionResult> {
   const profile = await requireRole(['super_admin', 'election_admin']);
+  if (!uuidSchema.safeParse(electionId).success) return { error: 'Pemilihan tidak ditemukan.' };
+
   const admin = createAdminClient();
+  if (await panelLimitReached(admin, profile.id, 'operasi')) return { error: LIMIT_ERROR };
 
   const { data: current } = await admin
     .from('elections')
@@ -362,15 +452,14 @@ export async function deleteElectionAction(
     .eq('id', electionId);
 
   if (error) {
-    return { error: error.message };
+    return { error: publicDbError('hapus pemilihan', error, 'Gagal menghapus pemilihan.') };
   }
 
-  await admin.from('audit_logs').insert({
-    actor_id: profile.id,
-    actor_role: profile.role,
+  await writeAuditLog(admin, {
+    actor: profile,
     action: 'soft_delete_election',
-    entity_type: 'election',
-    entity_id: electionId,
+    entityType: 'election',
+    entityId: electionId,
     metadata: { title: current.title, previousStatus: current.status },
   });
 

@@ -109,7 +109,7 @@ export default function NewElectionPage() {
               >
                 <option value="after_close">Terbuka Setelah Pemilihan Selesai</option>
                 <option value="live">Live Quick Count (Real-time Publik)</option>
-                <option value="hidden">Tertutup (Hanya Panitia)</option>
+                <option value="hidden">Tertutup (tidak ditampilkan di aplikasi)</option>
               </select>
             </div>
 

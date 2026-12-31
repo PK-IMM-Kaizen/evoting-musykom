@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Ban, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { requireRole } from '@/lib/auth/guards';
 import { createClient } from '@/lib/supabase/server';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -9,9 +9,11 @@ import { AddCandidateForm } from './AddCandidateForm';
 import { TokenManager } from './TokenManager';
 import { CopyVoteLink } from './CopyVoteLink';
 import { DeleteElectionButton } from './DeleteElectionButton';
-import { revokeTokenAction } from '../actions';
+import { RevokeTokenButton } from './RevokeTokenButton';
 
 export const dynamic = 'force-dynamic';
+
+const TOKEN_LIST_LIMIT = 100;
 
 function toWibInputValue(iso: string | null): string {
   if (!iso) return '';
@@ -24,11 +26,17 @@ function toWibInputValue(iso: string | null): string {
 
 export default async function ManageElectionPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ hint?: string | string[] }>;
 }) {
   const profile = await requireRole(['super_admin', 'election_admin', 'auditor']);
   const { id } = await params;
+  const hint = String((await searchParams).hint ?? '')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase()
+    .slice(-4);
   const supabase = await createClient();
 
   const { data: election } = await supabase
@@ -42,23 +50,40 @@ export default async function ManageElectionPage({
     notFound();
   }
 
-  const [{ data: positions }, { data: tokens }, { data: snapshots }] = await Promise.all([
+  // Statistik dihitung di database, terpisah dari daftar yang dibatasi.
+  const countTokens = () =>
+    supabase
+      .from('voter_tokens')
+      .select('id', { count: 'exact', head: true })
+      .eq('election_id', election.id);
+  let tokenQuery = supabase
+    .from('voter_tokens')
+    .select('id, token_hint, is_used, is_revoked, created_at')
+    .eq('election_id', election.id);
+  if (hint) tokenQuery = tokenQuery.eq('token_hint', hint);
+
+  const [
+    { data: positions },
+    { data: tokens },
+    { data: snapshots },
+    { count: totalCount },
+    { count: activeCount },
+    { count: usedTokenCount },
+  ] = await Promise.all([
     supabase
       .from('positions')
       .select('id, title, min_choices, max_choices')
       .eq('election_id', election.id)
       .order('sort_order', { ascending: true }),
-    supabase
-      .from('voter_tokens')
-      .select('id, token_hint, is_used, is_revoked, created_at')
-      .eq('election_id', election.id)
-      .order('created_at', { ascending: false })
-      .limit(100),
+    tokenQuery.order('created_at', { ascending: false }).limit(TOKEN_LIST_LIMIT),
     supabase
       .from('archive_result_snapshots')
       .select('total_tokens_issued, total_tokens_used')
       .eq('election_id', election.id)
       .limit(1),
+    countTokens(),
+    countTokens().eq('is_revoked', false),
+    countTokens().eq('is_used', true),
   ]);
 
   const positionIds = (positions ?? []).map((p) => p.id);
@@ -79,8 +104,8 @@ export default async function ManageElectionPage({
 
   const tokenList = tokens ?? [];
   const snap = snapshots?.[0];
-  const issuedCount = snap ? snap.total_tokens_issued : tokenList.filter((t) => !t.is_revoked).length;
-  const usedCount = snap ? snap.total_tokens_used : tokenList.filter((t) => t.is_used).length;
+  const issuedCount = snap ? snap.total_tokens_issued : (activeCount ?? 0);
+  const usedCount = snap ? snap.total_tokens_used : (usedTokenCount ?? 0);
   const remainingCount = Math.max(0, issuedCount - usedCount);
 
   return (
@@ -221,6 +246,31 @@ export default async function ManageElectionPage({
 
         <TokenManager electionId={election.id} readOnly={readOnly} />
 
+        {(totalCount ?? 0) > TOKEN_LIST_LIMIT && (
+          <form className="flex flex-wrap items-end gap-3 text-xs">
+            <label className="font-semibold text-[var(--text-secondary)]">
+              Cari 4 karakter terakhir token
+              <input
+                name="hint"
+                defaultValue={hint}
+                maxLength={4}
+                className="mt-1.5 block h-9 w-32 rounded-lg border border-[var(--border-default)] bg-[var(--bg-page)] px-3 font-mono text-sm uppercase"
+              />
+            </label>
+            <button
+              type="submit"
+              className="h-9 rounded-lg border border-[var(--border-default)] px-3 font-semibold text-[var(--text-primary)]"
+            >
+              Cari
+            </button>
+            <p className="text-[var(--text-muted)]">
+              {hint
+                ? `${tokenList.length} token cocok. Kosongkan untuk melihat semua.`
+                : `Menampilkan ${tokenList.length} token terbaru dari ${totalCount}.`}
+            </p>
+          </form>
+        )}
+
         {tokenList.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -246,15 +296,7 @@ export default async function ManageElectionPage({
                     </td>
                     <td className="py-2.5 text-right">
                       {!readOnly && !tok.is_used && !tok.is_revoked && (
-                        <form action={revokeTokenAction.bind(null, election.id, tok.id)}>
-                          <button
-                            type="submit"
-                            className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-500/10"
-                          >
-                            <Ban className="h-3 w-3" />
-                            Cabut
-                          </button>
-                        </form>
+                        <RevokeTokenButton electionId={election.id} tokenId={tok.id} />
                       )}
                     </td>
                   </tr>

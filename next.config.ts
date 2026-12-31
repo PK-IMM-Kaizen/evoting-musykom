@@ -2,7 +2,31 @@ import type { NextConfig } from 'next';
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_SERVER } from 'next/constants';
 import { getVoteTokenPepper } from './src/lib/security/tokens';
 
+// Asal Supabase dipakai untuk foto kandidat. Nilai NEXT_PUBLIC_ sudah tersedia saat build.
+const supabaseOrigin = URL.canParse(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
+  ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin
+  : '';
+
+// Tanpa upgrade-insecure-requests: mode LAN berjalan lewat HTTP.
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' data: blob: ${supabaseOrigin}`.trim(),
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  // next dev mencetak argumen Server Action ke terminal: token pemilih dan pilihannya.
+  logging: { serverFunctions: false },
+  experimental: {
+    // Batas badan permintaan Vercel. Batas foto (4 MB) ada di src/lib/security/photoLimits.ts.
+    serverActions: { bodySizeLimit: '4.5mb' },
+  },
   images: {
     remotePatterns: [
       {
@@ -17,6 +41,7 @@ const nextConfig: NextConfig = {
       {
         source: '/(.*)',
         headers: [
+          { key: 'Content-Security-Policy', value: contentSecurityPolicy },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
