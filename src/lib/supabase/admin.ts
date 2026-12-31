@@ -1,6 +1,7 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
 import { getPublicEnv, getServerEnv } from '@/lib/env';
+import { fetchWithTimeout } from '@/lib/supabase/fetch';
 
 /**
  * Client Supabase dengan hak akses service_role.
@@ -29,6 +30,7 @@ export function createAdminClient() {
         persistSession: false,
         autoRefreshToken: false,
       },
+      global: { fetch: fetchWithTimeout },
     }
   );
 }

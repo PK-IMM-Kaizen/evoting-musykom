@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { UserPlus } from 'lucide-react';
+import { MAX_PHOTO_BYTES } from '@/lib/security/photoLimits';
 import { addCandidateAction, type ActionResult } from '../actions';
 
 export function AddCandidateForm({
@@ -57,12 +58,17 @@ export function AddCandidateForm({
         </div>
         <div className="sm:col-span-3">
           <label className="block text-[11px] font-semibold uppercase text-[var(--text-secondary)]">
-            Foto Kandidat (JPG/PNG/WEBP, maks 5 MB)
+            Foto Kandidat (JPG/PNG/WEBP, maks 4 MB)
           </label>
           <input
             type="file"
             name="photo"
             accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              const tooBig = (e.target.files?.[0]?.size ?? 0) > MAX_PHOTO_BYTES;
+              e.target.setCustomValidity(tooBig ? 'Ukuran foto maksimal 4 MB.' : '');
+              e.target.reportValidity();
+            }}
             className="mt-1 block w-full text-xs text-[var(--text-secondary)]"
           />
         </div>

@@ -82,7 +82,7 @@ export function ElectionScheduleForm({
           >
             <option value="after_close">Setelah Pemilihan Selesai</option>
             <option value="live">Live Quick Count</option>
-            <option value="hidden">Tertutup (Hanya Panitia)</option>
+            <option value="hidden">Tertutup (tidak ditampilkan di aplikasi)</option>
           </select>
         </div>
 

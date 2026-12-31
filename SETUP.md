@@ -29,15 +29,9 @@ Dokumen ini menjelaskan cara menjalankan fondasi aplikasi E-Voting baru secara l
    ```
    Buka [http://localhost:3000](http://localhost:3000) di browser.
 
-4. **Menjalankan untuk beberapa perangkat dalam 1 jaringan Wi-Fi / LAN:**
-   Jika bilik suara menggunakan beberapa perangkat (laptop/tablet/HP) yang mengakses server lokal:
-   ```bash
-   npm run dev:lan
-   # atau untuk mode produksi (setelah npm run build):
-   npm run start:lan
-   ```
-   - Pastikan **Windows Defender Firewall** mengizinkan akses Node.js / port `3000` pada jaringan *Private*.
-   - Di Panel Panlih (`/admin/elections/[id]`), kolom **Host / IP LAN** otomatis mendeteksi IP Wi-Fi laptop Anda (misal `http://192.168.x.x:3000`) untuk link dan QR Code bilik suara.
+4. **Menjalankan untuk bilik suara di LAN:** ikuti [DEPLOYMENT_LAN.md](./DEPLOYMENT_LAN.md). Pemilihan sungguhan wajib lewat HTTPS.
+
+   `npm run dev:lan` membuka mode pengembangan ke jaringan lewat HTTP. Gunakan hanya dengan data fiktif.
 
 ## 3. Perintah Verifikasi Kualitas Kode
 
@@ -45,6 +39,12 @@ Dokumen ini menjelaskan cara menjalankan fondasi aplikasi E-Voting baru secara l
 - **Linting ESLint:** `npm run lint`
 - **Cek format Prettier:** `npm run format:check`
 - **Build produksi lokal:** `npm run build`
+- **Tes otomatis:** `npm test`. Tes database dan Server Action membutuhkan Postgres **lokal** (bukan Supabase), misalnya:
+  ```bash
+  docker run --rm -d -p 5433:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17
+  TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5433/postgres npm test
+  ```
+  Tes membuat database sementara berisi data fiktif, lalu menghapusnya. Tanpa `TEST_DATABASE_URL`, tes tersebut dilewati.
 
 ## 4. Endpoint Kesehatan Fondasi
 

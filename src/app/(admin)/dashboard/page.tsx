@@ -16,7 +16,8 @@ export default async function DashboardPage() {
     .from('elections')
     .select('id, title, slug, status, is_legacy_archive, starts_at, ends_at, created_at')
     .is('deleted_at', null)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .throwOnError();
 
   const list = elections ?? [];
   const activeCount = list.filter((e) => e.status === 'active').length;

@@ -1,5 +1,12 @@
 import crypto from 'node:crypto';
-import { getServerEnv } from '@/lib/env';
+
+const MIN_PEPPER_LENGTH = 16;
+
+// Nilai yang tertulis di repo publik (.env.example dan fallback lama): tidak boleh dipakai sebagai pepper.
+const PUBLIC_PEPPER_VALUES = new Set([
+  'replace-with-cryptographically-random-32-char-secret',
+  'fallback-dev-pepper-change-in-prod',
+]);
 
 // Karakter alfanumerik tanpa karakter ambigu (0/O, 1/I/L)
 const TOKEN_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -32,11 +39,28 @@ export function hashVoterToken(rawToken: string): string {
   }
 
   const normalized = normalizeToken(rawToken);
-  const { VOTE_TOKEN_PEPPER } = getServerEnv();
-  const pepper = VOTE_TOKEN_PEPPER || 'fallback-dev-pepper-change-in-prod';
 
   return crypto
-    .createHmac('sha256', pepper)
+    .createHmac('sha256', getVoteTokenPepper())
     .update(normalized)
     .digest('hex');
+}
+
+/**
+ * Mengembalikan VOTE_TOKEN_PEPPER yang valid, atau melempar error (fail-closed) di semua mode.
+ * Pesan error tidak memuat nilai pepper.
+ */
+export function getVoteTokenPepper(): string {
+  const pepper = process.env.VOTE_TOKEN_PEPPER ?? '';
+  if (pepper.length < MIN_PEPPER_LENGTH) {
+    throw new Error(
+      `VOTE_TOKEN_PEPPER wajib diisi di .env.local (minimal ${MIN_PEPPER_LENGTH} karakter). ` +
+        'Buat nilai acak: node -e "console.log(require(\'node:crypto\').randomBytes(32).toString(\'hex\'))". ' +
+        'Jangan mengganti pepper yang sudah dipakai: token yang sudah diterbitkan menjadi tidak valid.'
+    );
+  }
+  if (PUBLIC_PEPPER_VALUES.has(pepper)) {
+    throw new Error('VOTE_TOKEN_PEPPER masih memakai nilai contoh publik. Ganti dengan nilai acak rahasia.');
+  }
+  return pepper;
 }

@@ -2,7 +2,9 @@
  * Skrip Bootstrap Akun Superadmin (Supabase Auth + public.profiles)
  *
  * Penggunaan:
- *   node scripts/create-superadmin.mjs <email> <password> "<Nama Lengkap>"
+ *   node scripts/create-superadmin.mjs <email> <password> "<Nama Lengkap>" [id-lama]
+ *
+ * id-lama: ID akun di tabel profiles, untuk pemulihan backup ke project baru.
  *
  * Catatan: Tidak ada kredensial default hardcoded di dalam source code.
  */
@@ -27,7 +29,7 @@ function loadEnvLocal() {
 
 async function main() {
   loadEnvLocal();
-  const [, , email, password, fullName = 'Super Admin Panlih'] = process.argv;
+  const [, , email, password, fullName = 'Super Admin Panlih', id] = process.argv;
 
   if (!email || !password || password.length < 8) {
     console.error(
@@ -47,6 +49,7 @@ async function main() {
   });
 
   const { data: created, error: createErr } = await supabase.auth.admin.createUser({
+    ...(id && { id }),
     email,
     password,
     email_confirm: true,

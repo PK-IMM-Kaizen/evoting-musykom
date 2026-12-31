@@ -23,3 +23,4 @@ Folder ini disiapkan sebagai pusat manajemen skema database menggunakan **Supaba
 2. `0002_voter_eligibility_and_votes.sql` — Tabel `voter_tokens` / `voter_eligibility` (sesuai keputusan `PD-01`), `votes` (tanpa identitas pemilih), dan `archive_result_snapshots`.
 3. `0003_rls_and_immutability.sql` — Pengaktifan RLS seluruh tabel dan trigger imutabilitas `audit_logs` & arsip.
 4. `0004_voting_rpc.sql` — Fungsi atomik `cast_vote()` (`SECURITY DEFINER` + `FOR UPDATE`) dan `get_election_results()`.
+5. `0005_security_hardening.sql` — Hak akses minimum untuk role klien, penguncian suara/token/kandidat/arsip, visibilitas hasil di database, dan penghitung percobaan. Terapkan sebelum merilis aplikasi yang memakainya.
