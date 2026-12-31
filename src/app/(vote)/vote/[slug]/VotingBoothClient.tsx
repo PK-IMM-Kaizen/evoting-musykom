@@ -20,17 +20,26 @@ export function VotingBoothClient({ election }: { election: PublicElectionDetail
   const [lastVoteSuccess, setLastVoteSuccess] = useState(false);
   const [selectedByPos, setSelectedByPos] = useState<Record<string, string[]>>({});
   const [isPending, startTransition] = useTransition();
+  // true bila pengiriman terakhir terputus: suara mungkin sudah tersimpan walaupun jawaban tidak diterima.
+  const [submitUncertain, setSubmitUncertain] = useState(false);
 
   function handleVerify(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setLastVoteSuccess(false);
     startTransition(async () => {
-      const res = await verifyVoterTokenAction(election.id, token);
+      let res;
+      try {
+        res = await verifyVoterTokenAction(election.id, token);
+      } catch {
+        setError('Koneksi ke server terputus. Periksa jaringan, lalu coba lagi.');
+        return;
+      }
       if (!res.valid) {
         setError(res.error || 'Token tidak valid.');
         return;
       }
+      setSubmitUncertain(false);
       setStep('ballot');
     });
   }
@@ -78,9 +87,22 @@ export function VotingBoothClient({ election }: { election: PublicElectionDetail
         position_id: pos.id,
         candidate_ids: selectedByPos[pos.id] ?? [],
       }));
-      const res = await submitVoteAction(election.id, token, payload);
+      let res;
+      try {
+        res = await submitVoteAction(election.id, token, payload);
+      } catch {
+        setSubmitUncertain(true);
+        setError(
+          'Koneksi terputus sebelum jawaban server diterima. Tekan Kirim Suara Final sekali lagi. Suara tidak akan tercatat dua kali.'
+        );
+        return;
+      }
       if (!res.success) {
-        setError(res.error || 'Gagal menyimpan suara.');
+        setError(
+          submitUncertain && res.tokenUsed
+            ? 'Token ini sudah terpakai. Pengiriman Anda sebelumnya kemungkinan besar sudah tersimpan. Hubungi panitia untuk memastikan status token.'
+            : res.error || 'Gagal menyimpan suara.'
+        );
         return;
       }
       // Langsung reset ke tahap awal (masukkan token) untuk pemilih berikutnya
