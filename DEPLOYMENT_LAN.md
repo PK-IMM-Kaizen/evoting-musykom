@@ -149,7 +149,14 @@ Remove-Item Env:PGPASSWORD
 - Bila pooler menjawab `tenant/user ... not found`, gunakan koneksi langsung: `host=db.<ref>.supabase.co user=postgres`. Koneksi ini membutuhkan IPv6.
 - Versi `pg_dump` tidak boleh lebih lama dari versi Postgres di Supabase.
 - Cadangan ini tidak memuat akun Auth dan file foto. Simpan salinan foto secara terpisah.
-- File backup memuat isi kotak suara. Simpan terenkripsi dan jangan di Git. Simpan pepper di tempat **terpisah**.
+- File backup memuat isi kotak suara. Jangan simpan di Git. Buat salinan terenkripsi di luar komputer ini, lalu simpan kata sandinya di pengelola kata sandi:
+
+  ```powershell
+  node scripts/encrypt-backup.mjs <folder backup> <folder tujuan>
+  ```
+
+  Skrip membaca ulang salinan dari tujuan dan mencocokkannya dengan aslinya. Backup asli tidak diubah. Membuka salinan di Git Bash: `gpg --output backup.tar --decrypt <file>.tar.gpg`, lalu `tar -xf backup.tar`. Jangan memakai `>` di PowerShell, karena merusak file.
+- Simpan pepper di tempat **terpisah**.
 - Uji pemulihan di Postgres lokal, bukan di project yang dipakai:
 
   ```powershell
@@ -161,6 +168,17 @@ Remove-Item Env:PGPASSWORD
   Skrip memulihkan backup ke database sementara, mencetak ukuran, SHA-256, jumlah data, dan sidik jari isi tabel, mencoba migrasi 0005 di salinan itu, lalu menghapus database sementaranya. Lanjutkan migrasi hanya bila hasilnya `LULUS`. Cocokkan jumlahnya dengan hasil `before_0005.sql`, dan sidik jarinya dengan hasil `fingerprint.sql` dari Supabase (jalankan `set timezone = 'UTC';` lebih dulu).
 - Bila memulihkan ke project baru, error `profiles_id_fkey` wajar selama akun Auth belum ada di tujuan. Suara, token, dan hasil tetap pulih.
 - Jangan memulihkan backup saat pemilihan berjalan: suara setelah backup hilang, dan token terpakai bisa dipakai lagi.
+
+### Memulihkan akun super_admin
+
+Akun Auth (email dan kata sandi) tidak ada di backup. Catat email akun panel secara terpisah.
+
+- **Lupa kata sandi di project yang sama:** jalankan `node scripts/create-superadmin.mjs <email> "<kata sandi baru>" "<Nama Lengkap>"` dengan email yang sama. Kata sandinya diganti.
+- **Backup dipulihkan ke project baru:**
+  1. Cari ID lama di SQL Editor: `select id, full_name from profiles where role = 'super_admin';`
+  2. Isi `.env.local` dengan nilai project baru, lalu jalankan `node scripts/create-superadmin.mjs <email> "<kata sandi baru>" "<Nama Lengkap>" <id-lama>`. ID yang sama menjaga riwayat audit log.
+  3. Buat ulang akun panel lain dengan ID lamanya, atau hapus baris `profiles` yang tidak dipakai dan tidak dirujuk data lain.
+  4. Pasang kembali relasinya: `alter table public.profiles add constraint profiles_id_fkey foreign key (id) references auth.users(id) on delete cascade;`
 
 Bila komputer server rusak: siapkan komputer cadangan dengan commit yang sama, `.env.local` yang sama, serta nama dan IP yang sama. Dengan opsi A, CA baru harus dipasang lagi di perangkat bilik. Coba prosedur ini sebelum hari pemilihan.
 

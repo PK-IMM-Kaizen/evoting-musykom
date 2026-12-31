@@ -6,30 +6,7 @@
  */
 import { createClient } from '@supabase/supabase-js';
 import { hashVoterToken, normalizeToken } from '../src/lib/security/tokens.ts';
-
-function readHidden(prompt) {
-  process.stdout.write(prompt);
-  const { stdin } = process;
-  if (stdin.isTTY) stdin.setRawMode(true);
-  stdin.setEncoding('utf8');
-  return new Promise((resolve) => {
-    let value = '';
-    const finish = () => {
-      if (stdin.isTTY) stdin.setRawMode(false);
-      stdin.pause();
-      process.stdout.write('\n');
-      resolve(value);
-    };
-    stdin.on('end', finish);
-    stdin.on('data', (chunk) => {
-      for (const ch of chunk) {
-        if (ch === '\u0003') process.exit(130);
-        if (ch === '\r' || ch === '\n') return finish();
-        value = ch === '\b' || ch === '\u007f' ? value.slice(0, -1) : value + ch;
-      }
-    });
-  });
-}
+import { readHidden } from './lib/read-hidden.mjs';
 
 try {
   process.loadEnvFile('.env.local');
