@@ -72,7 +72,16 @@ export async function createTestDb({ upTo = '9999' } = {}) {
   };
   const close = async () => {
     await pool.end();
-    await root.query(`drop database ${name} with (force)`);
+    // pool.end() selesai sebelum server menutup semua koneksi, jadi tunggu, jangan diputus paksa.
+    for (let i = 0; ; i++) {
+      try {
+        await root.query(`drop database ${name}`);
+        break;
+      } catch (e) {
+        if (e.code !== '55006' || i >= 100) throw e;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
     await root.end();
   };
 
