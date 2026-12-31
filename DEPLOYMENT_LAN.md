@@ -84,6 +84,35 @@ PANEL_IPS=192.168.10.10 192.168.10.11
 
 Batasi izin baca `.env.local` untuk akun yang menjalankan aplikasi. `DATABASE_URL` tidak dipakai aplikasi, jadi jangan menyimpannya di server.
 
+### Lembar konfigurasi server
+
+Isi dari atas ke bawah. Jangan melanjutkan ke firewall sebelum IP server tetap.
+
+| Urutan | Yang ditentukan | Nilai | Pelaksana | Bukti |
+|---|---|---|---|---|
+| 1 | IP server | DHCP reservation dari router | admin jaringan | IP sama setelah Wi-Fi disambung ulang |
+| 2 | Nama alamat | `evoting.internal` di DNS router, atau IP server | admin jaringan | `nslookup evoting.internal` di perangkat bilik menampilkan IP server |
+| 3 | `EVOTING_HOST` | sama persis dengan urutan 2, tanpa `https://` | maintainer | `check:server`: `EVOTING_HOST mengarah ke server ini` |
+| 4 | `PANEL_IPS` | IP komputer panitia, juga DHCP reservation | maintainer | `/login` ditolak dari perangkat bilik |
+| 5 | `TRUST_PROXY_IP` | `1` di `.env.local` | maintainer | `check:server`: `TRUST_PROXY_IP=1` |
+| 6 | Caddy | `deploy\caddy.exe`, checksum cocok | maintainer | `npm run server start` berhasil |
+| 7 | Firewall 80 dan 443 | [§5](#5-firewall-dan-wi-fi) | Administrator Windows | perangkat bilik bisa membuka alamat HTTPS |
+| 8 | Sertifikat di perangkat bilik | `root.crt`, [§3](#3-sertifikat-https) | Administrator perangkat | halaman terbuka tanpa peringatan |
+| 9 | Mulai otomatis | [§8](#8-menyalakan-dan-mematikan) | Administrator Windows | server menyala setelah reboot dan masuk ke Windows |
+
+Uji dari satu perangkat bilik Windows, setelah semua terisi:
+
+```powershell
+$server = "evoting.internal"
+Test-NetConnection $server -Port 443    # TcpTestSucceeded harus True
+Test-NetConnection $server -Port 3210   # harus False
+Test-NetConnection $server -Port 3000   # harus False
+curl.exe -s --ssl-revoke-best-effort -o NUL -w "%{http_code}" "https://$server/"        # 200
+curl.exe -s --ssl-revoke-best-effort -o NUL -w "%{http_code}" "https://$server/login"   # 403 dari bilik, 200 dari komputer panitia
+```
+
+Bila perintah 443 gagal di semua perangkat, sedangkan `check:server` lulus, periksa firewall. Periksa juga fitur *client isolation* (*AP isolation*) di Wi-Fi: fitur itu memblokir sambungan antarperangkat.
+
 ## 5. Firewall dan Wi-Fi
 
 PowerShell sebagai Administrator:
