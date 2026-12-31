@@ -4,6 +4,7 @@
  * Penggunaan:
  *   node scripts/create-superadmin.mjs <email> <password> "<Nama Lengkap>" [id-lama]
  *
+ * Isi <password> dengan - supaya kata sandi diketik tersembunyi dan tidak masuk riwayat terminal.
  * id-lama: ID akun di tabel profiles, untuk pemulihan backup ke project baru.
  *
  * Catatan: Tidak ada kredensial default hardcoded di dalam source code.
@@ -12,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
+import { readHidden } from './lib/read-hidden.mjs';
 
 function loadEnvLocal() {
   const envPath = path.join(process.cwd(), '.env.local');
@@ -29,7 +31,8 @@ function loadEnvLocal() {
 
 async function main() {
   loadEnvLocal();
-  const [, , email, password, fullName = 'Super Admin Panlih', id] = process.argv;
+  const [, , email, passwordArg, fullName = 'Super Admin Panlih', id] = process.argv;
+  const password = passwordArg === '-' ? await readHidden('Kata sandi akun: ') : passwordArg;
 
   if (!email || !password || password.length < 8) {
     console.error(

@@ -9,6 +9,8 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 3210",
     "start:https": "caddy run --config deploy/Caddyfile --envfile deploy/.env.caddy",
+    "server": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/evoting.ps1",
+    "check:server": "node scripts/check-server.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"tests/**/*.test.mjs\"",
