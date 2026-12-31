@@ -111,7 +111,7 @@ if (host) {
   const address = await lookup(host).catch(() => null);
   report(
     lanAddresses.includes(address?.address),
-    `${host} mengarah ke server ini`,
+    'EVOTING_HOST mengarah ke server ini',
     'periksa DNS router atau IP server'
   );
 
@@ -125,28 +125,29 @@ if (host) {
   );
   const ca = [...tls.getCACertificates('default'), ...tls.getCACertificates('system')];
   if (existsSync(root)) ca.push(readFileSync(root, 'utf8'));
+  const byIp = net.isIP(host) > 0;
   const cert = await new Promise((resolve) => {
-    const servername = net.isIP(host) ? undefined : host;
     const socket = tls.connect({
-      host: '127.0.0.1',
+      host: byIp ? host : '127.0.0.1',
       port: Number(port),
-      servername,
+      servername: byIp ? undefined : host,
       ca,
-      rejectUnauthorized: false,
+      checkServerIdentity: (_, peer) => tls.checkServerIdentity(host, peer),
       timeout: 5000,
     });
     socket.on('secureConnect', () => {
-      resolve({
-        valid: socket.authorized && !tls.checkServerIdentity(host, socket.getPeerCertificate()),
-        until: new Date(socket.getPeerCertificate().valid_to),
-      });
+      resolve({ valid: true, until: new Date(socket.getPeerCertificate().valid_to) });
       socket.destroy();
     });
-    socket
-      .on('error', () => resolve(null))
-      .on('timeout', () => socket.destroy(new Error('timeout')));
+    // Tanpa jawaban sama sekali berarti server mati. Error lain berasal dari sertifikat.
+    socket.on('error', (error) =>
+      resolve(
+        ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT'].includes(error.code) ? null : { valid: false }
+      )
+    );
+    socket.on('timeout', () => socket.destroy(Object.assign(new Error(), { code: 'ETIMEDOUT' })));
   });
-  report(cert, `HTTPS menjawab di port ${port}`, 'npm run server start');
+  report(cert, 'HTTPS menjawab', 'npm run server start');
   if (cert) {
     report(
       cert.valid,
@@ -154,7 +155,7 @@ if (host) {
       'periksa EVOTING_HOST, EVOTING_TLS, dan jam komputer'
     );
     // Sertifikat CA internal hanya berlaku 12 jam dan diperbarui Caddy sendiri.
-    if (caddy.EVOTING_TLS) {
+    if (cert.valid && caddy.EVOTING_TLS) {
       const days = Math.floor((cert.until - Date.now()) / 86_400_000);
       report(days >= 14, `Sertifikat berlaku ${days} hari lagi`, 'perbarui sebelum pemilihan');
     }
